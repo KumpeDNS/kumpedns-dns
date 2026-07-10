@@ -1,0 +1,123 @@
+services:
+  mariadb:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-kumpedns-root}
+      MARIADB_REPLICATION_MODE: ${MARIADB_REPLICATION_MODE:-master}
+      MARIADB_REPLICATION_USER: ${MARIADB_REPLICATION_USER:-repl}
+      MARIADB_REPLICATION_PASSWORD: ${MARIADB_REPLICATION_PASSWORD:-repl-secret}
+      MARIADB_MASTER_HOST: ${MARIADB_MASTER_HOST:-}
+      MARIADB_MASTER_PORT: ${MARIADB_MASTER_PORT:-3306}
+      MARIADB_MASTER_ROOT_PASSWORD: ${MARIADB_MASTER_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-kumpedns-root}}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ./mariadb/init:/docker-entrypoint-initdb.d:ro
+      - ./mariadb/conf.d:/etc/mysql/conf.d:ro
+    ports:
+      - "${MARIADB_PUBLISH_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      kumpedns-dns:
+        ipv4_address: 172.28.53.10
+
+  pdns-auth:
+    image: powerdns/pdns-auth-50:5.0.3
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      TEMPLATE_FILES: kumpedns,role
+      PDNS_AUTH_API_KEY: ${PDNS_API_KEY:-changeme}
+      PDNS_API_KEY: ${PDNS_API_KEY:-changeme}
+      GMYSQL_PASSWORD: ${MARIADB_PDNS_PASSWORD:-pdns}
+      MARIADB_PDNS_PASSWORD: ${MARIADB_PDNS_PASSWORD:-pdns}
+      KUMPEDNS_NODE_ROLE: ${KUMPEDNS_NODE_ROLE:-primary}
+      KUMPEDNS_PRIMARY_IP: ${KUMPEDNS_PRIMARY_IP:-pdns-auth}
+      KUMPEDNS_CATALOG_ZONE: ${KUMPEDNS_CATALOG_ZONE:-bd909a5d-1234-5678-90ab-000000000001.kumpedns.}
+    volumes:
+      - ./pdns/auth/pdns.conf:/etc/powerdns/pdns.conf:ro
+      - ./pdns/auth/templates.d:/etc/powerdns/templates.d:ro
+      - ./pdns/auth/entrypoint.sh:/entrypoint.sh:ro
+      - ./scripts/bootstrap-catalog.sh:/scripts/bootstrap-catalog.sh:ro
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    cap_add:
+      - NET_BIND_SERVICE
+    ports:
+      - "${PDNS_AUTH_API_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "pdns_control rping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      kumpedns-dns:
+        ipv4_address: 172.28.53.11
+
+  pdns-recursor:
+    image: powerdns/pdns-recursor-49:4.9.4
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      pdns-auth:
+        condition: service_healthy
+    environment:
+      PDNS_RECURSOR_API_KEY: ${PDNS_RECURSOR_API_KEY:-changeme}
+    volumes:
+      - ./pdns/recursor/recursor.conf:/etc/powerdns/recursor.d/kumpedns.conf:ro
+    cap_add:
+      - NET_BIND_SERVICE
+    healthcheck:
+      test: ["CMD-SHELL", "rec_control get-qtypelist >/dev/null 2>&1 || rec_control version >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      kumpedns-dns:
+        ipv4_address: 172.28.53.12
+
+  dnsdist:
+    image: powerdns/dnsdist-19:1.9.9
+    restart: unless-stopped
+    depends_on:
+      pdns-auth:
+        condition: service_healthy
+      pdns-recursor:
+        condition: service_started
+    environment:
+      DNSDIST_API_KEY: ${DNSDIST_API_KEY:-changeme}
+    volumes:
+      - ./dnsdist/dnsdist.conf:/etc/dnsdist/dnsdist.conf:ro
+    ports:
+      - "${DNSDIST_PORT:-53}:53/udp"
+      - "${DNSDIST_PORT:-53}:53/tcp"
+      - "${DNSDIST_API_PORT:-8083}:8083"
+    cap_add:
+      - NET_BIND_SERVICE
+    healthcheck:
+      test: ["CMD-SHELL", "dnsdist -e 'showVersion()' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      kumpedns-dns:
+        ipv4_address: 172.28.53.13
+
+networks:
+  kumpedns-dns:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.53.0/24
+
+volumes:
+  mariadb-data:

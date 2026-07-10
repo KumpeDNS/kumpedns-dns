@@ -1,0 +1,5 @@
+[mysqld]
+# Override server-id on secondary nodes (must differ from primary server-id=1)
+server-id=2
+relay-log=relay-bin
+read_only=1

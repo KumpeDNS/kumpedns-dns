@@ -1,0 +1,18 @@
+# Secondary node override example.
+# Copy to docker-compose.override.yml on Tier-2 nodes, or use:
+#   ./scripts/set-node-role.sh secondary <primary-ip>
+#
+# Ensure MARIADB_MASTER_HOST points at the Tier-1 MariaDB IP and open port 3306.
+
+services:
+  mariadb:
+    environment:
+      MARIADB_REPLICATION_MODE: slave
+      MARIADB_MASTER_HOST: ${MARIADB_MASTER_HOST:?set MARIADB_MASTER_HOST to primary node IP}
+    volumes:
+      - ./mariadb/conf.d.secondary/51-replication-slave.cnf:/etc/mysql/conf.d/51-replication-slave.cnf:ro
+
+  pdns-auth:
+    environment:
+      KUMPEDNS_NODE_ROLE: secondary
+      KUMPEDNS_PRIMARY_IP: ${KUMPEDNS_PRIMARY_IP:?set KUMPEDNS_PRIMARY_IP to primary pdns-auth IP or hostname}

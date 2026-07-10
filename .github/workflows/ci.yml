@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+defaults:
+  run:
+    working-directory: dns
+
+jobs:
+  dns-stack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          sed -i 's/^DNSDIST_PORT=.*/DNSDIST_PORT=5353/' .env
+
+      - name: Start DNS stack
+        run: docker compose --env-file .env up -d --wait
+
+      - name: Install dig
+        run: sudo apt-get update && sudo apt-get install -y dnsutils curl
+
+      - name: Wait for PowerDNS API
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sfS -H "X-API-Key: changeme" http://127.0.0.1:8081/api/v1/servers/localhost/statistics; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "PowerDNS API did not become ready" >&2
+          docker compose --env-file .env logs
+          exit 1
+
+      - name: Provision test zones
+        run: |
+          chmod +x tests/*.sh scripts/*.sh pdns/auth/entrypoint.sh
+          PDNS_API_URL=http://127.0.0.1:8081 PDNS_API_KEY=changeme ./tests/setup-test-zones.sh
+
+      - name: Run dig integration tests
+        run: |
+          chmod +x tests/dig-integration.sh
+          DNS_SERVER=127.0.0.1 DNS_PORT=5353 PDNS_API_URL=http://127.0.0.1:8081 PDNS_API_KEY=changeme ./tests/dig-integration.sh
+
+      - name: Validate compose config
+        run: docker compose --env-file .env config -q
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --env-file .env logs --no-color
+
+      - name: Tear down
+        if: always()
+        run: docker compose --env-file .env down -v

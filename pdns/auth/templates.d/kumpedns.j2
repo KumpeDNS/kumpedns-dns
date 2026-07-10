@@ -1,0 +1,26 @@
+launch=gmysql
+gmysql-host=mariadb
+gmysql-port=3306
+gmysql-dbname=pdns
+gmysql-user=pdns
+gmysql-password={{ GMYSQL_PASSWORD or MARIADB_PDNS_PASSWORD or 'pdns' }}
+
+local-address=0.0.0.0,::
+local-port=5300
+
+api=yes
+api-key={{ PDNS_API_KEY or PDNS_AUTH_API_KEY or 'changeme' }}
+webserver=yes
+webserver-address=0.0.0.0
+webserver-port=8081
+webserver-allow-from=0.0.0.0/0,::/0
+
+default-soa-edit=INCEPTION-INCREMENT
+default-soa-edit-signed=INCEPTION-INCREMENT
+default-catalog-zone={{ KUMPEDNS_CATALOG_ZONE or 'bd909a5d-1234-5678-90ab-000000000001.kumpedns.' }}
+
+allow-axfr-ips=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8
+allow-notify-from=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8
+
+gmysql-dnssec=yes
+views=yes
