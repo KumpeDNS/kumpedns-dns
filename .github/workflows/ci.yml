@@ -6,10 +6,6 @@ on:
   pull_request:
     branches: [main, master]
 
-defaults:
-  run:
-    working-directory: dns
-
 jobs:
   dns-stack:
     runs-on: ubuntu-latest
