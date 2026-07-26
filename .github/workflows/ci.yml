@@ -19,7 +19,13 @@ jobs:
           sed -i 's/^DNSDIST_PORT=.*/DNSDIST_PORT=5353/' .env
 
       - name: Start DNS stack
-        run: docker compose --env-file .env up -d --wait
+        run: |
+          docker compose --env-file .env up -d --wait || {
+            echo "::error::compose --wait failed"
+            docker compose --env-file .env ps -a
+            docker compose --env-file .env logs --no-color pdns-recursor pdns-auth mariadb dnsdist
+            exit 1
+          }
 
       - name: Install dig
         run: sudo apt-get update && sudo apt-get install -y dnsutils curl

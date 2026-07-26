@@ -78,11 +78,11 @@ services:
     cap_add:
       - NET_BIND_SERVICE
     healthcheck:
-      test: ["CMD-SHELL", "rec_control get-qtypelist >/dev/null 2>&1 || rec_control version >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "rec_control ping || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
+      start_period: 30s
     networks:
       kumpedns-dns:
         ipv4_address: 172.28.53.12
