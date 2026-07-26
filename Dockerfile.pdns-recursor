@@ -1,0 +1,4 @@
+FROM powerdns/pdns-recursor-49:4.9.4
+
+USER root
+COPY pdns/recursor/recursor.conf /etc/powerdns/recursor.d/kumpedns.conf

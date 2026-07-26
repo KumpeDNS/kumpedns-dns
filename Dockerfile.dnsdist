@@ -1,0 +1,4 @@
+FROM powerdns/dnsdist-19:1.9.9
+
+USER root
+COPY dnsdist/dnsdist.conf /etc/dnsdist/dnsdist.conf

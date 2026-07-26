@@ -1,0 +1,11 @@
+FROM mariadb:11
+
+COPY mariadb/conf.d/ /etc/mysql/conf.d/
+COPY mariadb/init/ /docker-entrypoint-initdb.d/
+COPY mariadb/docker-entrypoint-kumpedns.sh /usr/local/bin/docker-entrypoint-kumpedns.sh
+
+RUN chmod +x /usr/local/bin/docker-entrypoint-kumpedns.sh \
+    && find /docker-entrypoint-initdb.d -name '*.sh' -exec chmod +x {} \;
+
+ENTRYPOINT ["docker-entrypoint-kumpedns.sh"]
+CMD ["mariadbd"]

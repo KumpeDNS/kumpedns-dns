@@ -10,6 +10,9 @@ services:
       MARIADB_MASTER_HOST: ${MARIADB_MASTER_HOST:-}
       MARIADB_MASTER_PORT: ${MARIADB_MASTER_PORT:-3306}
       MARIADB_MASTER_ROOT_PASSWORD: ${MARIADB_MASTER_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-kumpedns-root}}
+      MARIADB_PDNS_PASSWORD: ${MARIADB_PDNS_PASSWORD:-pdns}
+      MARIADB_KUMPEDNS_PASSWORD: ${MARIADB_KUMPEDNS_PASSWORD:-kumpedns}
+      KUMPEDNS_DB_PASSWORD: ${MARIADB_KUMPEDNS_PASSWORD:-kumpedns}
     volumes:
       - mariadb-data:/var/lib/mysql
       - ./mariadb/init:/docker-entrypoint-initdb.d:ro
