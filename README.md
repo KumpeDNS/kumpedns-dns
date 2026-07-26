@@ -71,8 +71,8 @@ Configuration: [`pdns/auth/pdns.conf`](pdns/auth/pdns.conf)
 
 Configuration: [`pdns/recursor/recursor.conf`](pdns/recursor/recursor.conf)
 
-- `auth-zones` for private domains (`kumpedns.internal`, `pvt.kumpe.app`, `example.test`)
-- Recursive forwarding to `8.8.8.8` and `1.1.1.1`
+- `forward-zones` / dnsdist suffix rules for **private zones** are generated under [`routing/`](routing/) when an admin marks a zone private in the UI (CI writes the same files for `private.test`)
+- Recursive forwarding to `8.8.8.8` and `1.1.1.1` for public names
 - `allow-from` restricts recursion to trusted networks
 
 ### dnsdist

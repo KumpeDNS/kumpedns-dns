@@ -46,6 +46,10 @@ jobs:
         run: |
           chmod +x tests/*.sh scripts/*.sh pdns/auth/entrypoint.sh
           PDNS_API_URL=http://127.0.0.1:8081 PDNS_API_KEY=changeme ./tests/setup-test-zones.sh
+          # Reload edge routers so generated private-zone routing is picked up
+          docker compose --env-file .env restart pdns-recursor dnsdist
+          sleep 5
+          docker compose --env-file .env up -d --wait
 
       - name: Run dig integration tests
         run: |

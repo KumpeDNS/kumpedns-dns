@@ -2,3 +2,6 @@ FROM powerdns/dnsdist-19:1.9.9
 
 USER root
 COPY dnsdist/dnsdist.conf /etc/dnsdist/dnsdist.conf
+RUN mkdir -p /var/lib/kumpedns/routing
+COPY routing/private-suffixes.lua /var/lib/kumpedns/routing/private-suffixes.lua
+COPY routing/private-forward-zones.list /var/lib/kumpedns/routing/private-forward-zones.list

@@ -1,0 +1,194 @@
+# KumpeDNS primary control plane (dev) — DNS + backend + frontend
+name: kumpedns-primary-dev
+
+services:
+  mariadb:
+    image: ghcr.io/kumpedns/kumpedns-mariadb:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_REPLICATION_MODE: master
+      MARIADB_SERVER_ID: "1"
+      MARIADB_REPLICATION_USER: ${MARIADB_REPLICATION_USER:-repl}
+      MARIADB_REPLICATION_PASSWORD: ${MARIADB_REPLICATION_PASSWORD}
+      MARIADB_PDNS_PASSWORD: ${MARIADB_PDNS_PASSWORD}
+      KUMPEDNS_DB_PASSWORD: ${KUMPEDNS_DB_PASSWORD}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    ports:
+      - "${MARIADB_PUBLISH_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      kumpedns-dns:
+        ipv4_address: 172.28.53.10
+
+  pdns-auth:
+    image: ghcr.io/kumpedns/kumpedns-pdns-auth:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      TEMPLATE_FILES: kumpedns,role
+      PDNS_AUTH_API_KEY: ${PDNS_API_KEY}
+      PDNS_API_KEY: ${PDNS_API_KEY}
+      GMYSQL_PASSWORD: ${MARIADB_PDNS_PASSWORD}
+      MARIADB_PDNS_PASSWORD: ${MARIADB_PDNS_PASSWORD}
+      KUMPEDNS_NODE_ROLE: primary
+      KUMPEDNS_CATALOG_ZONE: ${KUMPEDNS_CATALOG_ZONE:-bd909a5d-1234-5678-90ab-000000000001.kumpedns.}
+      KUMPEDNS_ALLOW_AXFR_IPS: ${KUMPEDNS_ALLOW_AXFR_IPS:-}
+    cap_add:
+      - NET_BIND_SERVICE
+    ports:
+      - "${PDNS_AUTH_API_PORT:-8081}:8081"
+      - "${PDNS_AUTH_DNS_PORT:-5300}:5300/udp"
+      - "${PDNS_AUTH_DNS_PORT:-5300}:5300/tcp"
+    healthcheck:
+      test: ["CMD-SHELL", "pdns_control rping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      kumpedns-dns:
+        ipv4_address: 172.28.53.11
+
+  routing-init:
+    image: busybox:1.36
+    volumes:
+      - kumpedns-routing:/data
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /data
+        if [ ! -f /data/private-suffixes.lua ]; then
+          printf '%s\n' '-- (no private zones)' > /data/private-suffixes.lua
+        fi
+        if [ ! -f /data/private-forward-zones.list ]; then
+          printf '%s\n' '# (no private zones)' > /data/private-forward-zones.list
+        fi
+
+  pdns-recursor:
+    image: ghcr.io/kumpedns/kumpedns-pdns-recursor:${IMAGE_TAG:-dev}
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      pdns-auth:
+        condition: service_healthy
+      routing-init:
+        condition: service_completed_successfully
+    environment:
+      PDNS_RECURSOR_API_KEY: ${PDNS_RECURSOR_API_KEY}
+    volumes:
+      - kumpedns-routing:/var/lib/kumpedns/routing:ro
+    cap_add:
+      - NET_BIND_SERVICE
+    healthcheck:
+      test: ["CMD-SHELL", "rec_control ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      kumpedns-dns:
+        ipv4_address: 172.28.53.12
+
+  dnsdist:
+    image: ghcr.io/kumpedns/kumpedns-dnsdist:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    depends_on:
+      pdns-auth:
+        condition: service_healthy
+      pdns-recursor:
+        condition: service_started
+      routing-init:
+        condition: service_completed_successfully
+    environment:
+      DNSDIST_API_KEY: ${DNSDIST_API_KEY}
+    volumes:
+      - kumpedns-routing:/var/lib/kumpedns/routing:ro
+    ports:
+      - "${DNSDIST_PORT:-53}:53/udp"
+      - "${DNSDIST_PORT:-53}:53/tcp"
+      - "${DNSDIST_API_PORT:-8083}:8083"
+    cap_add:
+      - NET_BIND_SERVICE
+    healthcheck:
+      test: ["CMD-SHELL", "dnsdist -e 'showVersion()' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      kumpedns-dns:
+        ipv4_address: 172.28.53.13
+
+  backend:
+    image: ghcr.io/kumpedns/kumpedns-backend:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      pdns-auth:
+        condition: service_healthy
+      routing-init:
+        condition: service_completed_successfully
+    environment:
+      MARIADB_HOST: mariadb
+      MARIADB_PORT: 3306
+      MARIADB_USER: kumpedns
+      MARIADB_PASSWORD: ${KUMPEDNS_DB_PASSWORD}
+      MARIADB_DATABASE: kumpedns
+      PDNS_API_URL: http://pdns-auth:8081
+      PDNS_API_KEY: ${PDNS_API_KEY}
+      LOGTO_ENDPOINT: ${LOGTO_ENDPOINT:-}
+      LOGTO_APP_ID: ${LOGTO_APP_ID:-}
+      LOGTO_APP_SECRET: ${LOGTO_APP_SECRET:-}
+      KUMPEDNS_NODE_ROLE: primary
+      CLUSTER_JOIN_TOKEN: ${CLUSTER_JOIN_TOKEN:-}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_REPLICATION_USER: ${MARIADB_REPLICATION_USER:-repl}
+      MARIADB_REPLICATION_PASSWORD: ${MARIADB_REPLICATION_PASSWORD}
+      MARIADB_PDNS_PASSWORD: ${MARIADB_PDNS_PASSWORD}
+      MARIADB_PUBLISH_PORT: ${MARIADB_PUBLISH_PORT:-3306}
+      PDNS_AUTH_DNS_PORT: ${PDNS_AUTH_DNS_PORT:-5300}
+      PDNS_RECURSOR_API_KEY: ${PDNS_RECURSOR_API_KEY}
+      DNSDIST_API_KEY: ${DNSDIST_API_KEY}
+      KUMPEDNS_CATALOG_ZONE: ${KUMPEDNS_CATALOG_ZONE:-bd909a5d-1234-5678-90ab-000000000001.kumpedns.}
+      IMAGE_REGISTRY: ghcr.io/kumpedns
+      IMAGE_TAG: ${IMAGE_TAG:-dev}
+      ROUTING_DIR: /var/lib/kumpedns/routing
+      PDNS_AUTH_FORWARD_TARGET: 172.28.53.11:5300
+    volumes:
+      - kumpedns-routing:/var/lib/kumpedns/routing
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    networks:
+      - kumpedns-dns
+
+  frontend:
+    image: ghcr.io/kumpedns/kumpedns-frontend:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    networks:
+      - kumpedns-dns
+
+networks:
+  kumpedns-dns:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.53.0/24
+
+volumes:
+  mariadb-data:
+  kumpedns-routing:

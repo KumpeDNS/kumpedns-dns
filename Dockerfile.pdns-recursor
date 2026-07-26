@@ -2,3 +2,6 @@ FROM powerdns/pdns-recursor-49:4.9.4
 
 USER root
 COPY pdns/recursor/recursor.conf /etc/powerdns/recursor.d/kumpedns.conf
+RUN mkdir -p /var/lib/kumpedns/routing
+COPY routing/private-suffixes.lua /var/lib/kumpedns/routing/private-suffixes.lua
+COPY routing/private-forward-zones.list /var/lib/kumpedns/routing/private-forward-zones.list

@@ -92,8 +92,8 @@ assert_dig_contains "Authoritative A for www.example.test" "^192\\.0\\.2\\.10$" 
 
 echo ""
 echo "--- Private zone via recursor (RD=1) ---"
-out="$(dig_query test.pvt.kumpe.app A +short)"
-assert_dig_contains "Private zone resolves via recursor auth-zones" "^172\\.16\\.16\\.10$" "${out}"
+out="$(dig_query app.private.test A +short)"
+assert_dig_contains "Private zone resolves via recursor forward-zones" "^172\\.16\\.16\\.10$" "${out}"
 
 echo ""
 echo "--- Recursive fallback (RD=1) ---"

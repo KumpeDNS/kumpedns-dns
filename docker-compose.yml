@@ -75,6 +75,7 @@ services:
       PDNS_RECURSOR_API_KEY: ${PDNS_RECURSOR_API_KEY:-changeme}
     volumes:
       - ./pdns/recursor/recursor.conf:/etc/powerdns/recursor.d/kumpedns.conf:ro
+      - ./routing:/var/lib/kumpedns/routing:ro
     cap_add:
       - NET_BIND_SERVICE
     healthcheck:
@@ -99,6 +100,7 @@ services:
       DNSDIST_API_KEY: ${DNSDIST_API_KEY:-changeme}
     volumes:
       - ./dnsdist/dnsdist.conf:/etc/dnsdist/dnsdist.conf:ro
+      - ./routing:/var/lib/kumpedns/routing:ro
     ports:
       - "${DNSDIST_PORT:-53}:53/udp"
       - "${DNSDIST_PORT:-53}:53/tcp"
