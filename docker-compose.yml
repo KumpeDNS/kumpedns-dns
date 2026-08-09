@@ -10,6 +10,9 @@ services:
       MARIADB_MASTER_HOST: ${MARIADB_MASTER_HOST:-}
       MARIADB_MASTER_PORT: ${MARIADB_MASTER_PORT:-3306}
       MARIADB_MASTER_ROOT_PASSWORD: ${MARIADB_MASTER_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-kumpedns-root}}
+      MARIADB_PDNS_PASSWORD: ${MARIADB_PDNS_PASSWORD:-pdns}
+      MARIADB_KUMPEDNS_PASSWORD: ${MARIADB_KUMPEDNS_PASSWORD:-kumpedns}
+      KUMPEDNS_DB_PASSWORD: ${MARIADB_KUMPEDNS_PASSWORD:-kumpedns}
     volumes:
       - mariadb-data:/var/lib/mysql
       - ./mariadb/init:/docker-entrypoint-initdb.d:ro
@@ -27,7 +30,7 @@ services:
         ipv4_address: 172.28.53.10
 
   pdns-auth:
-    image: powerdns/pdns-auth-50:5.0.3
+    image: powerdns/pdns-auth-50:5.0.4
     restart: unless-stopped
     depends_on:
       mariadb:
@@ -62,7 +65,7 @@ services:
         ipv4_address: 172.28.53.11
 
   pdns-recursor:
-    image: powerdns/pdns-recursor-49:4.9.4
+    image: powerdns/pdns-recursor-49:4.9.9
     platform: linux/amd64
     restart: unless-stopped
     depends_on:
@@ -72,20 +75,21 @@ services:
       PDNS_RECURSOR_API_KEY: ${PDNS_RECURSOR_API_KEY:-changeme}
     volumes:
       - ./pdns/recursor/recursor.conf:/etc/powerdns/recursor.d/kumpedns.conf:ro
+      - ./routing:/var/lib/kumpedns/routing:ro
     cap_add:
       - NET_BIND_SERVICE
     healthcheck:
-      test: ["CMD-SHELL", "rec_control get-qtypelist >/dev/null 2>&1 || rec_control version >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "rec_control ping || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
+      start_period: 30s
     networks:
       kumpedns-dns:
         ipv4_address: 172.28.53.12
 
   dnsdist:
-    image: powerdns/dnsdist-19:1.9.9
+    image: powerdns/dnsdist-19:1.9.16
     restart: unless-stopped
     depends_on:
       pdns-auth:
@@ -96,6 +100,7 @@ services:
       DNSDIST_API_KEY: ${DNSDIST_API_KEY:-changeme}
     volumes:
       - ./dnsdist/dnsdist.conf:/etc/dnsdist/dnsdist.conf:ro
+      - ./routing:/var/lib/kumpedns/routing:ro
     ports:
       - "${DNSDIST_PORT:-53}:53/udp"
       - "${DNSDIST_PORT:-53}:53/tcp"

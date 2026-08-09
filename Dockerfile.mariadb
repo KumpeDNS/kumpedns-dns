@@ -1,0 +1,19 @@
+FROM mariadb:11
+
+COPY mariadb/conf.d/ /etc/mysql/conf.d/
+COPY mariadb/init/ /docker-entrypoint-initdb.d/
+COPY mariadb/docker-entrypoint-kumpedns.sh /usr/local/bin/docker-entrypoint-kumpedns.sh
+COPY scripts/secondary-edge-sync.sh /usr/local/bin/secondary-edge-sync.sh
+COPY scripts/secondary-edge-sync-lib.sh /usr/local/lib/kumpedns/secondary-edge-sync-lib.sh
+COPY scripts/replica-recovery-lib.sh /usr/local/lib/kumpedns/replica-recovery-lib.sh
+COPY scripts/replica-health-monitor.sh /usr/local/bin/replica-health-monitor.sh
+
+RUN mkdir -p /usr/local/lib/kumpedns \
+    && chmod +x /usr/local/bin/docker-entrypoint-kumpedns.sh \
+    && chmod +x /usr/local/bin/secondary-edge-sync.sh \
+    && chmod +x /usr/local/bin/replica-health-monitor.sh \
+    && chmod 644 /usr/local/lib/kumpedns/secondary-edge-sync-lib.sh \
+    && find /docker-entrypoint-initdb.d -name '*.sh' -exec chmod +x {} \;
+
+ENTRYPOINT ["docker-entrypoint-kumpedns.sh"]
+CMD ["mariadbd"]

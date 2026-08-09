@@ -1,0 +1,20 @@
+FROM powerdns/pdns-recursor-49:4.9.9
+
+USER root
+# python3: HTTP reload handler + secondary hosted-zone forward-zones sync.
+RUN if command -v apt-get >/dev/null 2>&1; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends python3 \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+COPY pdns/recursor/recursor.conf /etc/powerdns/recursor.d/kumpedns.conf
+COPY pdns/recursor/entrypoint.sh /entrypoint-kumpedns.sh
+COPY pdns/recursor/sync_hosted_forwards.py /usr/local/lib/kumpedns/sync_hosted_forwards.py
+RUN mkdir -p /var/lib/kumpedns/routing /usr/local/lib/kumpedns \
+    && chmod +x /entrypoint-kumpedns.sh \
+    && chmod 644 /usr/local/lib/kumpedns/sync_hosted_forwards.py
+COPY routing/private-suffixes.lua /var/lib/kumpedns/routing/private-suffixes.lua
+COPY routing/private-forward-zones.list /var/lib/kumpedns/routing/private-forward-zones.list
+
+# Watch shared routing volume and hot-reload forward-zones (rec_control reload-zones).
+ENTRYPOINT ["/entrypoint-kumpedns.sh"]

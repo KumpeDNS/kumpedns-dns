@@ -6,10 +6,6 @@ on:
   pull_request:
     branches: [main, master]
 
-defaults:
-  run:
-    working-directory: dns
-
 jobs:
   dns-stack:
     runs-on: ubuntu-latest
@@ -23,7 +19,13 @@ jobs:
           sed -i 's/^DNSDIST_PORT=.*/DNSDIST_PORT=5353/' .env
 
       - name: Start DNS stack
-        run: docker compose --env-file .env up -d --wait
+        run: |
+          docker compose --env-file .env up -d --wait || {
+            echo "::error::compose --wait failed"
+            docker compose --env-file .env ps -a
+            docker compose --env-file .env logs --no-color pdns-recursor pdns-auth mariadb dnsdist
+            exit 1
+          }
 
       - name: Install dig
         run: sudo apt-get update && sudo apt-get install -y dnsutils curl
@@ -40,10 +42,24 @@ jobs:
           docker compose --env-file .env logs
           exit 1
 
+      - name: Replica recovery unit tests
+        run: |
+          chmod +x tests/test-replica-recovery.sh scripts/replica-recovery-lib.sh scripts/replica-health-monitor.sh
+          ./tests/test-replica-recovery.sh
+
+      - name: Secondary edge-sync unit tests
+        run: |
+          chmod +x tests/test-secondary-edge-sync.sh scripts/secondary-edge-sync-lib.sh scripts/secondary-edge-sync.sh
+          ./tests/test-secondary-edge-sync.sh
+
       - name: Provision test zones
         run: |
           chmod +x tests/*.sh scripts/*.sh pdns/auth/entrypoint.sh
           PDNS_API_URL=http://127.0.0.1:8081 PDNS_API_KEY=changeme ./tests/setup-test-zones.sh
+          # Reload edge routers so generated private-zone routing is picked up
+          docker compose --env-file .env restart pdns-recursor dnsdist
+          sleep 5
+          docker compose --env-file .env up -d --wait
 
       - name: Run dig integration tests
         run: |

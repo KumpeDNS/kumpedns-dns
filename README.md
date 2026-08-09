@@ -7,9 +7,9 @@ MariaDB-backed PowerDNS authoritative server, recursor, and dnsdist edge router 
 | Service | Image | Role |
 |---------|-------|------|
 | `mariadb` | `mariadb:11` | `pdns` (gmysql) + `kumpedns` app databases |
-| `pdns-auth` | `powerdns/pdns-auth-50:5.0.3` | Authoritative DNS (port 5300; PowerDNS 5.0 for Views) |
-| `pdns-recursor` | `powerdns/pdns-recursor-49:4.9.4` | Recursive resolver (port 5301; amd64-only upstream image) |
-| `dnsdist` | `powerdns/dnsdist-19:1.9.9` | Edge router on port 53 (5353 in dev `.env`) |
+| `pdns-auth` | `powerdns/pdns-auth-50:5.0.4` | Authoritative DNS (port 5300; PowerDNS 5.0 for Views) |
+| `pdns-recursor` | `powerdns/pdns-recursor-49:4.9.9` | Recursive resolver (port 5301; amd64-only upstream image) |
+| `dnsdist` | `powerdns/dnsdist-19:1.9.16` | Edge router on port 53 (5353 in dev `.env`) |
 
 Features:
 
@@ -71,17 +71,18 @@ Configuration: [`pdns/auth/pdns.conf`](pdns/auth/pdns.conf)
 
 Configuration: [`pdns/recursor/recursor.conf`](pdns/recursor/recursor.conf)
 
-- `auth-zones` for private domains (`kumpedns.internal`, `pvt.kumpe.app`, `example.test`)
-- Recursive forwarding to `8.8.8.8` and `1.1.1.1`
-- `allow-from` restricts recursion to trusted networks
+- `forward-zones` / dnsdist suffix rules for **all hosted zones** are generated under [`routing/`](routing/) when zones are created/updated in the UI
+- **Secondaries** set `KUMPEDNS_SYNC_HOSTED_ZONES=1` so the recursor rebuilds the forward list from local pdns-auth (no control plane)
+- Recursor forwards those suffixes to `pdns-auth`, then chases CNAMEs to public targets via `8.8.8.8` / `1.1.1.1`
+- `allow-from` restricts direct recursor access to trusted networks (dnsdist source is on the docker RFC1918 net)
 
 ### dnsdist
 
 Configuration: [`dnsdist/dnsdist.conf`](dnsdist/dnsdist.conf)
 
 - RD=0 → authoritative pool
-- RD=1 + local zone suffix → authoritative (split-horizon / private)
-- RD=1 otherwise → recursor
+- RD=1 + hosted zone suffix → **recursor** (auth via forward-zones; required so CNAME chains complete)
+- RD=1 otherwise → recursor (public internet)
 
 ## Clustering
 
@@ -113,13 +114,42 @@ docker compose exec pdns-auth pdnsutil catalog list-members bd909a5d-1234-5678-9
 
 ### MariaDB replication
 
-Primary enables binary logging (`mariadb/conf.d/50-server.cnf`). Secondary nodes use `MARIADB_REPLICATION_MODE=slave` and `51-replication-slave.cnf` (server-id=2, read-only).
+Primary enables binary logging (`mariadb/conf.d/50-server.cnf`). Secondary nodes use `MARIADB_REPLICATION_MODE=slave` and `51-replication-slave.cnf` (server-id ≥ 2, read-only).
+
+First-boot clone: `mariadb-dump --single-transaction --gtid` from the primary; **`gtid_slave_pos` is taken from the dump snapshot**, not from primary `gtid_current_pos` after the dump (post-dump GTID skips events that were never in the snapshot → later `DELETE` fails with 1032). Subsequent container restarts only `START SLAVE` and never rewind that GTID.
 
 Verify replication:
 
 ```bash
-./scripts/configure-replication.sh .env
-docker compose exec mariadb mariadb -uroot -p"${MARIADB_ROOT_PASSWORD}" -e "SHOW SLAVE STATUS\G"
+docker compose -f docker-compose.secondary.yml exec mariadb \
+  mariadb -uroot -p"${MARIADB_ROOT_PASSWORD}" -e "SHOW SLAVE STATUS\G"
+```
+
+If SQL thread dies with `HA_ERR_KEY_NOT_FOUND` / 1032 on `pdns.records`, re-clone the secondary data volume (see workspace root README “Replication broken”).
+
+### Auto recovery (secondary MariaDB)
+
+Inside `kumpedns-mariadb` when `MARIADB_REPLICATION_MODE=slave`:
+
+| Env | Default | Meaning |
+|-----|---------|---------|
+| `MARIADB_REPLICA_AUTO_RECOVER` | `1` | Background monitor polls `SHOW SLAVE STATUS` |
+| `MARIADB_REPLICA_AUTO_RECLONE` | `1` | After skip budget / fail streak / fatal 1236: flag datadir, shutdown, restart, **full re-clone from primary** (set `0` to disable) |
+| `MARIADB_REPLICA_MONITOR_INTERVAL` | `15` | Seconds between checks (first check is immediate after start delay) |
+| `MARIADB_REPLICA_MONITOR_START_DELAY` | `5` | Seconds after entrypoint schedules monitor before it starts |
+| `MARIADB_REPLICA_MAX_EVENT_SKIPS` | `5` | Max GTID advances for skippable errors (1032, 1062) |
+| `MARIADB_REPLICA_SKIP_ERRNOS` | `1032,1062` | Row-not-found / duplicate — skip one SQL event |
+| `MARIADB_REPLICA_RECLONE_AFTER_FAILS` | `3` | Consecutive failed recoveries before reclone |
+
+**When recovery runs:** ~5s after container start (mysqld must be up), first `SHOW SLAVE STATUS`, then every 15s. Skips use the GTID from `Last_SQL_Error` (e.g. `1-1-329`), never `Gtid_IO_Pos` (that produced the invalid `1-1-354` jump). Error **1236** reclones immediately.
+
+Flow: **START SLAVE** → for 1032/1062 **advance `gtid_slave_pos` past failed GTID** → if still broken, **wipe MariaDB datadir + re-dump primary** (no admin step). Logs are prefixed `replica-health-monitor:`.
+
+Secondary DNS answers may be empty briefly during reclone. Disable with:
+
+```bash
+# .env on secondary
+MARIADB_REPLICA_AUTO_RECLONE=0
 ```
 
 Catalog sync integration test (primary only, or set `SECONDARY_PDNS_API_URL` for full Tier-2 test):

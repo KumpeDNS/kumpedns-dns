@@ -1,0 +1,6 @@
+# UI + API (frontend nginx proxies /api → backend:8000)
+www.stage.kumpedns.us {
+	import ssl_defaults
+	import stage_env
+	reverse_proxy {{nebula.ip}}:8080
+}

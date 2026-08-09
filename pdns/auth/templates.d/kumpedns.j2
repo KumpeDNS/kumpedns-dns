@@ -19,8 +19,8 @@ default-soa-edit=INCEPTION-INCREMENT
 default-soa-edit-signed=INCEPTION-INCREMENT
 default-catalog-zone={{ KUMPEDNS_CATALOG_ZONE or 'bd909a5d-1234-5678-90ab-000000000001.kumpedns.' }}
 
-allow-axfr-ips=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8
-allow-notify-from=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8
+allow-axfr-ips=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8{% if KUMPEDNS_ALLOW_AXFR_IPS %},{{ KUMPEDNS_ALLOW_AXFR_IPS }}{% endif %}
+allow-notify-from=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8{% if KUMPEDNS_ALLOW_AXFR_IPS %},{{ KUMPEDNS_ALLOW_AXFR_IPS }}{% endif %}
 
 gmysql-dnssec=yes
 views=yes
