@@ -1,0 +1,54 @@
+name: Bug report
+description: Report a bug in the KumpeDNS DNS stack (and optionally sync to Backend/Frontend).
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What went wrong?
+      placeholder: Saving masters on a secondary zone returns HTTP 502…
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open zone detail for a Slave zone
+        2. Add master IPs and Save masters
+    validations:
+      required: false
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: false
+
+  - type: dropdown
+    id: affected-repos
+    attributes:
+      label: Affected Repos
+      description: >
+        Select every repo that needs its own tracking issue. Backend and Frontend
+        copies are created automatically when this issue is opened or updated
+        (requires the sync workflow secret). DNS is this repository.
+      multiple: true
+      options:
+        - DNS
+        - Backend
+        - Frontend
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: e.g. prod dns.kumpe.app, stage, local compose
+    validations:
+      required: false

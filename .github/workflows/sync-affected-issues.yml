@@ -1,0 +1,71 @@
+name: Sync Affected Repos issues
+
+# When a DNS issue is opened or updated, read the "Affected Repos" field from the
+# issue body and create a tracking issue in Backend/Frontend if one does not
+# already exist (deduped via a synced-from marker in the target issue body).
+#
+# Required secret (org or repo):
+#   ISSUE_SYNC_TOKEN — PAT (classic or fine-grained) with Issues: Read & Write on
+#   KumpeDNS/kumpedns-backend and KumpeDNS/kumpedns-frontend. GITHUB_TOKEN cannot
+#   create issues in other private repositories.
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: sync-affected-issues-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: ${{ !github.event.issue.pull_request }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check ISSUE_SYNC_TOKEN
+        id: token
+        env:
+          ISSUE_SYNC_TOKEN: ${{ secrets.ISSUE_SYNC_TOKEN }}
+        run: |
+          if [ -z "${ISSUE_SYNC_TOKEN}" ]; then
+            echo "::warning::ISSUE_SYNC_TOKEN is not configured; skipping cross-repo issue sync."
+            echo "skip=1" >> "${GITHUB_OUTPUT}"
+          else
+            echo "skip=0" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Write issue payload files
+        if: steps.token.outputs.skip != '1'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const issue = context.payload.issue;
+            fs.writeFileSync('issue-title.txt', issue.title || '');
+            fs.writeFileSync('issue-body.md', issue.body || '');
+            fs.writeFileSync('issue-url.txt', issue.html_url || '');
+            fs.writeFileSync('issue-number.txt', String(issue.number));
+
+      - name: Sync to Backend / Frontend
+        if: steps.token.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ secrets.ISSUE_SYNC_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          ISSUE_NUMBER_FILE: issue-number.txt
+          ISSUE_TITLE_FILE: issue-title.txt
+          ISSUE_BODY_FILE: issue-body.md
+          ISSUE_URL_FILE: issue-url.txt
+        run: |
+          chmod +x .github/scripts/parse-affected-repos.sh .github/scripts/sync-affected-issues.sh
+          export ISSUE_NUMBER="$(cat issue-number.txt)"
+          export ISSUE_TITLE="$(cat issue-title.txt)"
+          export ISSUE_BODY="$(cat issue-body.md)"
+          export ISSUE_URL="$(cat issue-url.txt)"
+          ./.github/scripts/sync-affected-issues.sh
