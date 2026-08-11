@@ -52,6 +52,16 @@ jobs:
           chmod +x tests/test-secondary-edge-sync.sh scripts/secondary-edge-sync-lib.sh scripts/secondary-edge-sync.sh
           ./tests/test-secondary-edge-sync.sh
 
+      - name: PDNS role template unit tests
+        run: |
+          chmod +x tests/test-pdns-role-template.sh
+          ./tests/test-pdns-role-template.sh
+
+      - name: Affected-repos parse unit tests
+        run: |
+          chmod +x tests/test-parse-affected-repos.sh .github/scripts/parse-affected-repos.sh
+          ./tests/test-parse-affected-repos.sh
+
       - name: Provision test zones
         run: |
           chmod +x tests/*.sh scripts/*.sh pdns/auth/entrypoint.sh
