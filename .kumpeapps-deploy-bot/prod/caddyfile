@@ -1,5 +1,5 @@
 # UI + API (frontend nginx proxies /api → backend:8000)
 www.kumpedns.us {
 	import ssl_defaults
-	reverse_proxy {{nebula.ip}}:8080
+	reverse_proxy 172.16.16.13:8080
 }
