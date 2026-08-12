@@ -47,6 +47,11 @@ jobs:
           chmod +x tests/test-replica-recovery.sh scripts/replica-recovery-lib.sh scripts/replica-health-monitor.sh
           ./tests/test-replica-recovery.sh
 
+      - name: Promote-to-primary unit tests
+        run: |
+          chmod +x tests/test-promote-to-primary.sh scripts/promote-to-primary-lib.sh
+          ./tests/test-promote-to-primary.sh
+
       - name: Secondary edge-sync unit tests
         run: |
           chmod +x tests/test-secondary-edge-sync.sh scripts/secondary-edge-sync-lib.sh scripts/secondary-edge-sync.sh
