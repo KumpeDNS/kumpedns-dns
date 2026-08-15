@@ -21,7 +21,8 @@ default-catalog-zone={{ KUMPEDNS_CATALOG_ZONE or 'bd909a5d-1234-5678-90ab-000000
 
 allow-axfr-ips=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8{% if KUMPEDNS_ALLOW_AXFR_IPS %},{{ KUMPEDNS_ALLOW_AXFR_IPS }}{% endif %}
 allow-notify-from=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8{% if KUMPEDNS_ALLOW_AXFR_IPS %},{{ KUMPEDNS_ALLOW_AXFR_IPS }}{% endif %}{% if KUMPEDNS_TRUSTED_NOTIFICATION_PROXY %},{{ KUMPEDNS_TRUSTED_NOTIFICATION_PROXY }}{% endif %}
-{% if KUMPEDNS_TRUSTED_NOTIFICATION_PROXY %}trusted-notification-proxy={{ KUMPEDNS_TRUSTED_NOTIFICATION_PROXY }}
-{% endif %}
+# dnsdist (172.28.53.13) terminates :53; NOTIFY appears from dnsdist, not the real primary.
+# Extra notify-only primaries (e.g. ClouDNS IPs hitting :5300) go in KUMPEDNS_TRUSTED_NOTIFICATION_PROXY.
+trusted-notification-proxy=172.28.53.13{% if KUMPEDNS_TRUSTED_NOTIFICATION_PROXY %},{{ KUMPEDNS_TRUSTED_NOTIFICATION_PROXY }}{% endif %}
 gmysql-dnssec=yes
 views=yes

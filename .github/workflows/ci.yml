@@ -72,6 +72,11 @@ jobs:
           chmod +x tests/test-pdns-kumpedns-template.sh
           ./tests/test-pdns-kumpedns-template.sh
 
+      - name: PDNS recursor Dockerfile unit tests
+        run: |
+          chmod +x tests/test-pdns-recursor-dockerfile.sh
+          ./tests/test-pdns-recursor-dockerfile.sh
+
       - name: Affected-repos parse unit tests
         run: |
           chmod +x tests/test-parse-affected-repos.sh .github/scripts/parse-affected-repos.sh

@@ -1,5 +1,5 @@
-# 5.0.3 is advisory 2026-05; need 5.0.4+.
-FROM powerdns/pdns-auth-50:5.0.4
+# 5.0.4+ for 2026-05; 5.0.7 includes later 2026 auth advisories (e.g. 2026-06).
+FROM powerdns/pdns-auth-50:5.0.7
 
 USER root
 

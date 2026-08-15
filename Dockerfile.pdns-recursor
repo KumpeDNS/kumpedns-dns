@@ -1,4 +1,5 @@
-FROM powerdns/pdns-recursor-54:5.4.3
+# 5.4.3+ needed; 5.4.5 includes advisory 2026-10 fixes.
+FROM powerdns/pdns-recursor-54:5.4.5
 
 USER root
 # python3: HTTP reload handler + secondary hosted-zone forward-zones sync.
@@ -7,7 +8,10 @@ RUN if command -v apt-get >/dev/null 2>&1; then \
       && apt-get install -y --no-install-recommends python3 \
       && rm -rf /var/lib/apt/lists/*; \
     fi
-COPY pdns/recursor/recursor.conf /etc/powerdns/recursor.d/kumpedns.conf
+# Recursor 5.x ships YAML recursor.yml; included *.conf under include-dir is ignored.
+# Install old-style settings as the main config and remove YAML so local-port=5301 applies.
+COPY pdns/recursor/recursor.conf /etc/powerdns/recursor.conf
+RUN rm -f /etc/powerdns/recursor.yml
 COPY pdns/recursor/entrypoint.sh /entrypoint-kumpedns.sh
 COPY pdns/recursor/sync_hosted_forwards.py /usr/local/lib/kumpedns/sync_hosted_forwards.py
 RUN mkdir -p /var/lib/kumpedns/routing /usr/local/lib/kumpedns \

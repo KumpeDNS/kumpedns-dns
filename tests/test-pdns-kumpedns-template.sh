@@ -95,11 +95,12 @@ PY
 
 base="$(render_kumpedns "" "")"
 assert_contains "${base}" "allow-notify-from=10.0.0.0/8" "default allow-notify-from includes private nets"
-assert_not_contains "${base}" "trusted-notification-proxy=" "no trusted proxy line when unset"
+assert_contains "${base}" "trusted-notification-proxy=172.28.53.13" \
+  "dnsdist is always a trusted notification proxy"
 
 with_proxy="$(render_kumpedns "" "203.0.113.50,198.51.100.0/24")"
-assert_contains "${with_proxy}" "trusted-notification-proxy=203.0.113.50,198.51.100.0/24" \
-  "trusted-notification-proxy set from env"
+assert_contains "${with_proxy}" "trusted-notification-proxy=172.28.53.13,203.0.113.50,198.51.100.0/24" \
+  "extra proxies append after dnsdist"
 assert_contains "${with_proxy}" "198.51.100.0/24" \
   "trusted proxy ranges also appear in allow-notify-from"
 
