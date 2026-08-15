@@ -2,10 +2,23 @@
 # Unit tests for scripts/wait-for-mariadb-lib.sh (no Docker required).
 set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+LIB="${ROOT}/scripts/wait-for-mariadb-lib.sh"
 # shellcheck source=../scripts/wait-for-mariadb-lib.sh
-. "${ROOT}/scripts/wait-for-mariadb-lib.sh"
+. "${LIB}"
 
 fail=0
+
+assert_contains() {
+  case "$1" in *"$2"*) echo "ok: $3" ;; *)
+    echo "FAIL: $3 (missing '$2')" >&2
+    fail=1
+    ;;
+  esac
+}
+
+body="$(cat "${LIB}")"
+assert_contains "${body}" 'bash -c' "tcp probe uses bash -c (dash has no /dev/tcp)"
+assert_contains "${body}" 'tcp_probe' "exposes portable tcp_probe helper"
 
 PORT_FILE="$(mktemp)"
 python3 - "$PORT_FILE" <<'PY' &
@@ -57,6 +70,41 @@ if wait_for_tcp 127.0.0.1 "${PORT}" 5; then
 else
   echo "FAIL: wait_for_tcp should succeed on open port" >&2
   fail=1
+fi
+
+# Re-open briefly and prove dash can source the lib (Auth image uses dash as sh).
+if command -v dash >/dev/null 2>&1; then
+  python3 - "$PORT" <<'PY' &
+import socket
+import sys
+import time
+port = int(sys.argv[1])
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", port))
+s.listen(1)
+deadline = time.time() + 10
+while time.time() < deadline:
+    s.settimeout(1)
+    try:
+        c, _ = s.accept()
+        c.close()
+        break
+    except (TimeoutError, socket.timeout):
+        pass
+s.close()
+PY
+  DASH_PY=$!
+  sleep 0.2
+  if dash -c ". '${LIB}'; tcp_probe 127.0.0.1 '${PORT}'"; then
+    echo "ok: tcp_probe works when sourced by dash"
+  else
+    echo "FAIL: tcp_probe must work under dash (pdns entrypoint uses /bin/sh=dash)" >&2
+    fail=1
+  fi
+  wait "${DASH_PY}" 2>/dev/null || true
+else
+  echo "ok: dash not installed; skip dash probe check"
 fi
 
 wait "${PY_PID}" 2>/dev/null || true

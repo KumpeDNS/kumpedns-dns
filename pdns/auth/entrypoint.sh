@@ -13,18 +13,7 @@ if [ -f "${LIB}" ]; then
   . "${LIB}"
   wait_for_mariadb
 else
-  # Fallback if someone mounts entrypoint without the lib (should not happen in CI).
-  echo "kumpedns-auth: wait-for-mariadb-lib.sh missing; inline TCP wait" >&2
-  host="${GMYSQL_HOST:-mariadb}"
-  port="${GMYSQL_PORT:-3306}"
-  i=0
-  while [ "${i}" -lt 90 ]; do
-    if (echo >/dev/tcp/"${host}"/"${port}") >/dev/null 2>&1; then
-      break
-    fi
-    i=$((i + 1))
-    sleep 1
-  done
+  echo "kumpedns-auth: wait-for-mariadb-lib.sh missing; skipping DB wait" >&2
 fi
 
 /usr/local/sbin/pdns_server-startup &
