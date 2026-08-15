@@ -30,7 +30,7 @@ services:
         ipv4_address: 172.28.53.10
 
   pdns-auth:
-    image: powerdns/pdns-auth-50:5.0.4
+    image: powerdns/pdns-auth-50:5.0.7
     restart: unless-stopped
     depends_on:
       mariadb:
@@ -44,6 +44,8 @@ services:
       KUMPEDNS_NODE_ROLE: ${KUMPEDNS_NODE_ROLE:-primary}
       KUMPEDNS_PRIMARY_IP: ${KUMPEDNS_PRIMARY_IP:-pdns-auth}
       KUMPEDNS_CATALOG_ZONE: ${KUMPEDNS_CATALOG_ZONE:-bd909a5d-1234-5678-90ab-000000000001.kumpedns.}
+      KUMPEDNS_ALLOW_AXFR_IPS: ${KUMPEDNS_ALLOW_AXFR_IPS:-}
+      KUMPEDNS_TRUSTED_NOTIFICATION_PROXY: ${KUMPEDNS_TRUSTED_NOTIFICATION_PROXY:-}
     volumes:
       - ./pdns/auth/pdns.conf:/etc/powerdns/pdns.conf:ro
       - ./pdns/auth/templates.d:/etc/powerdns/templates.d:ro
@@ -65,7 +67,9 @@ services:
         ipv4_address: 172.28.53.11
 
   pdns-recursor:
-    image: powerdns/pdns-recursor-49:4.9.9
+    # Recursor 5.4+ requires YAML settings; do not mount missing files (Docker
+    # turns a missing host path into a directory and pdns then fatals).
+    image: powerdns/pdns-recursor-54:5.4.5
     platform: linux/amd64
     restart: unless-stopped
     depends_on:
@@ -74,7 +78,7 @@ services:
     environment:
       PDNS_RECURSOR_API_KEY: ${PDNS_RECURSOR_API_KEY:-changeme}
     volumes:
-      - ./pdns/recursor/recursor.conf:/etc/powerdns/recursor.d/kumpedns.conf:ro
+      - ./pdns/recursor/recursor.yml:/etc/powerdns/recursor.yml:ro
       - ./routing:/var/lib/kumpedns/routing:ro
     cap_add:
       - NET_BIND_SERVICE
