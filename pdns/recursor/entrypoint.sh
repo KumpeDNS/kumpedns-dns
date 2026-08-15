@@ -5,7 +5,7 @@
 # from local pdns-auth via the zones API.
 set -eu
 
-FILE="${FORWARD_ZONES_FILE:-/var/lib/kumpedns/routing/private-forward-zones.list}"
+FILE="${FORWARD_ZONES_FILE:-/var/lib/kumpedns/routing/private-forward-zones.yml}"
 POLL_SEC="${ROUTING_RELOAD_POLL_SEC:-2}"
 # Optional tiny HTTP hook so the control plane can force an immediate reload:
 # POST http://pdns-recursor:8082/reload

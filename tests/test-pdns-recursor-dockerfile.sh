@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Ensure Recursor 5.x YAML images still load KumpeDNS old-style settings
-# (local-port=5301). YAML main config ignores recursor.d/*.conf.
+# Recursor 5.4+ requires YAML; old-style settings are rejected by default.
 set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 DF="${ROOT}/Dockerfile.pdns-recursor"
@@ -19,13 +18,14 @@ assert_contains() {
 
 body="$(cat "${DF}")"
 assert_contains "${body}" "pdns-recursor-54:" "pins Recursor 5.4 series"
-assert_contains "${body}" "COPY pdns/recursor/recursor.conf /etc/powerdns/recursor.conf" \
-  "installs old-style file as main recursor.conf (not only recursor.d)"
-assert_contains "${body}" "rm -f /etc/powerdns/recursor.yml" \
-  "removes YAML main so old-style config is used"
+assert_contains "${body}" "COPY pdns/recursor/recursor.yml /etc/powerdns/recursor.yml" \
+  "installs YAML as main recursor.yml"
+assert_contains "${body}" "rm -f /etc/powerdns/recursor.conf" \
+  "removes old-style conf so YAML is authoritative"
 
-conf="$(cat "${ROOT}/pdns/recursor/recursor.conf")"
-assert_contains "${conf}" "local-port=5301" "recursor listens on 5301 for dnsdist"
+yml="$(cat "${ROOT}/pdns/recursor/recursor.yml")"
+assert_contains "${yml}" "0.0.0.0:5301" "recursor listens on 5301 for dnsdist"
+assert_contains "${yml}" "private-forward-zones.yml" "forward zones file is YAML"
 
 if [ "${fail}" -ne 0 ]; then
   echo "pdns-recursor dockerfile tests failed" >&2

@@ -1,0 +1,25 @@
+# KumpeDNS PowerDNS Recursor — YAML settings (Recursor 5.4+).
+# Hosted zones: /var/lib/kumpedns/routing/private-forward-zones.yml
+
+incoming:
+  listen:
+    - 0.0.0.0:5301
+  # Queries from dnsdist keep the dnsdist container source (RFC1918 docker net).
+  allow_from:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 127.0.0.0/8
+
+recursor:
+  forward_zones_file: /var/lib/kumpedns/routing/private-forward-zones.yml
+  # Public recursion (CNAME targets outside hosted zones, arbitrary internet names).
+  forward_zones_recurse:
+    - zone: "."
+      forwarders:
+        - 8.8.8.8
+        - 1.1.1.1
+
+# process: validate when possible; do not SERVFAIL the whole chain on partial DNSSEC gaps
+dnssec:
+  validation: process

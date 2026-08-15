@@ -2,7 +2,7 @@
 #
 # - private-suffixes.lua           → dnsdist (dofile; container recycles on change)
 # - view-overrides.lua             → dnsdist split-horizon SpoofAction (CIDR)
-# - private-forward-zones.list     → pdns-recursor (forward-zones-file; hot reload)
+# - private-forward-zones.yml      → pdns-recursor (YAML forward_zones_file; hot reload)
 # - zone-serials.json              → recursor serial watch state (or /tmp if volume is RO)
 #
 # Writing these files is done by the API after zone create/update/delete and when

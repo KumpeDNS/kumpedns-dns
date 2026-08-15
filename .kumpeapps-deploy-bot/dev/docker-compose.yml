@@ -70,8 +70,8 @@ services:
         if [ ! -f /data/private-suffixes.lua ]; then
           printf '%s\n' '-- (no private zones)' > /data/private-suffixes.lua
         fi
-        if [ ! -f /data/private-forward-zones.list ]; then
-          printf '%s\n' '# (no private zones)' > /data/private-forward-zones.list
+        if [ ! -f /data/private-forward-zones.yml ]; then
+          printf '%s\n' '[]' > /data/private-forward-zones.yml
         fi
         if [ ! -f /data/view-overrides.lua ]; then
           printf '%s\n' '-- (no split-horizon overrides)' > /data/view-overrides.lua

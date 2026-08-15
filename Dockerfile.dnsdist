@@ -6,7 +6,6 @@ COPY dnsdist/entrypoint.sh /entrypoint-kumpedns.sh
 RUN mkdir -p /var/lib/kumpedns/routing \
     && chmod +x /entrypoint-kumpedns.sh
 COPY routing/private-suffixes.lua /var/lib/kumpedns/routing/private-suffixes.lua
-COPY routing/private-forward-zones.list /var/lib/kumpedns/routing/private-forward-zones.list
 COPY routing/view-overrides.lua /var/lib/kumpedns/routing/view-overrides.lua
 
 # Recycle dnsdist when API rewrites private-suffixes.lua (dofile is startup-only).
