@@ -239,6 +239,34 @@ if [ "${MODE}" = "slave" ]; then
   start_replica_health_monitor
 else
   rm -f /etc/mysql/conf.d/51-replication-slave.cnf
+  # Existing volumes skip /docker-entrypoint-initdb.d — apply idempotent schema fixes.
+  (
+    # shellcheck source=/dev/null
+    if [ -f /usr/local/lib/kumpedns/schema-migrate-lib.sh ]; then
+      . /usr/local/lib/kumpedns/schema-migrate-lib.sh
+    elif [ -f /docker-entrypoint-initdb.d/../lib/schema-migrate-lib.sh ]; then
+      . /docker-entrypoint-initdb.d/../lib/schema-migrate-lib.sh
+    fi
+    if ! command -v widen_pdns_domains_master_column >/dev/null 2>&1; then
+      echo "schema-migrate: widen helper missing; skip" >&2
+      exit 0
+    fi
+          echo "schema-migrate: waiting for mysqld to widen pdns.domains.master if needed"
+    for _ in $(seq 1 90); do
+      if mariadb-admin ping -h127.0.0.1 -uroot -p"${ROOT_PASSWORD}" --silent 2>/dev/null; then
+        if pdns_domains_master_is_wide "${ROOT_PASSWORD}"; then
+          echo "schema-migrate: pdns.domains.master already TEXT/wide"
+          exit 0
+        fi
+        if widen_pdns_domains_master_column "${ROOT_PASSWORD}"; then
+          echo "schema-migrate: widened pdns.domains.master to TEXT"
+          exit 0
+        fi
+      fi
+      sleep 2
+    done
+    echo "schema-migrate: WARNING timed out waiting to widen domains.master" >&2
+  ) &
 fi
 
 exec docker-entrypoint.sh "$@"

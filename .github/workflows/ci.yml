@@ -52,6 +52,11 @@ jobs:
           chmod +x tests/test-promote-to-primary.sh scripts/promote-to-primary-lib.sh
           ./tests/test-promote-to-primary.sh
 
+      - name: Schema migrate unit tests
+        run: |
+          chmod +x tests/test-schema-migrate.sh scripts/schema-migrate-lib.sh
+          ./tests/test-schema-migrate.sh
+
       - name: Secondary edge-sync unit tests
         run: |
           chmod +x tests/test-secondary-edge-sync.sh scripts/secondary-edge-sync-lib.sh scripts/secondary-edge-sync.sh
@@ -61,6 +66,11 @@ jobs:
         run: |
           chmod +x tests/test-pdns-role-template.sh
           ./tests/test-pdns-role-template.sh
+
+      - name: PDNS kumpedns template unit tests
+        run: |
+          chmod +x tests/test-pdns-kumpedns-template.sh
+          ./tests/test-pdns-kumpedns-template.sh
 
       - name: Affected-repos parse unit tests
         run: |
