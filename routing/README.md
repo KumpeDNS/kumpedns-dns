@@ -10,7 +10,8 @@
 # for view-overrides and recursor serial-watch for cache wipe on SOA change.
 # Apply is automatic:
 #   * recursor: rec_control reload-zones (file watcher + POST /reload)
-#   * recursor: rec_control wipe-cache when zone serials change (serial poll)
+#   * recursor: rec_control wipe-cache <zone>$ when zone serials change (serial poll)
+#     (trailing $ clears the whole name tree; apex-only wipe left www/host TTLs stale)
 #   * dnsdist: process recycle when routing lua checksums change
 #
 # Note: PowerDNS Auth Views need LMDB; gmysql uses dnsdist SpoofAction instead.

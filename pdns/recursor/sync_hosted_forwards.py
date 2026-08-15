@@ -173,8 +173,12 @@ def wipe_cache(domains: list[str], *, runner: Any = None) -> None:
         return
     run = runner or _run_rec_control
     for domain in domains:
-        # wipe under this apex so host labels cached from forward-zones refresh.
-        run(["wipe-cache", domain])
+        # Trailing $ = whole tree (apex + www/host labels). Exact wipe leaves
+        # subnames cached until TTL or recursor restart after AXFR/edits.
+        apex = domain.strip().rstrip(".")
+        if not apex:
+            continue
+        run(["wipe-cache", f"{apex}$"])
 
 
 def _run_rec_control(args: list[str]) -> None:

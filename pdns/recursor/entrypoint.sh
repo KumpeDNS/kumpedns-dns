@@ -142,9 +142,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 subprocess.run(["rec_control", "ping"], check=True, capture_output=True)
-                # wipe-cache accepts one or more names; trailing dot optional.
+                # Exact name from API (record edit). Zone-wide AXFR flushes use
+                # sync_hosted_forwards wipe-cache with a trailing $ (whole tree).
+                name = domain.strip().rstrip(".")
                 subprocess.run(
-                    ["rec_control", "wipe-cache", domain],
+                    ["rec_control", "wipe-cache", name],
                     check=True,
                     capture_output=True,
                 )
