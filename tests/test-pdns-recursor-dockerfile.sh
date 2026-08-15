@@ -25,7 +25,8 @@ assert_contains "${body}" "rm -f /etc/powerdns/recursor.conf" \
 
 yml="$(cat "${ROOT}/pdns/recursor/recursor.yml")"
 assert_contains "${yml}" "0.0.0.0:5301" "recursor listens on 5301 for dnsdist"
-assert_contains "${yml}" "private-forward-zones.yml" "forward zones file is YAML"
+assert_contains "${body}" "ensure-forward-zones-yml-lib.sh" \
+  "ships list→YAML migrate helper for routing-init and entrypoint"
 
 if [ "${fail}" -ne 0 ]; then
   echo "pdns-recursor dockerfile tests failed" >&2

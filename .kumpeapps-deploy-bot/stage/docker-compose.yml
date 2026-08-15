@@ -59,19 +59,19 @@ services:
         ipv4_address: 172.28.53.11
 
   routing-init:
-    image: busybox:1.36
+    image: ghcr.io/kumpedns/kumpedns-pdns-recursor:${IMAGE_TAG:-stage}
+    platform: linux/amd64
+    restart: "no"
+    user: "0:0"
     volumes:
       - kumpedns-routing:/data
+    entrypoint: ["/bin/sh", "-c"]
     command:
-      - sh
-      - -c
       - |
-        mkdir -p /data
+        set -eu
+        /usr/local/lib/kumpedns/ensure-forward-zones-yml-lib.sh /data
         if [ ! -f /data/private-suffixes.lua ]; then
           printf '%s\n' '-- (no private zones)' > /data/private-suffixes.lua
-        fi
-        if [ ! -f /data/private-forward-zones.yml ]; then
-          printf '%s\n' '[]' > /data/private-forward-zones.yml
         fi
         if [ ! -f /data/view-overrides.lua ]; then
           printf '%s\n' '-- (no split-horizon overrides)' > /data/view-overrides.lua

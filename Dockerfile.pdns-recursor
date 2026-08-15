@@ -13,8 +13,9 @@ COPY pdns/recursor/recursor.yml /etc/powerdns/recursor.yml
 RUN rm -f /etc/powerdns/recursor.conf
 COPY pdns/recursor/entrypoint.sh /entrypoint-kumpedns.sh
 COPY pdns/recursor/sync_hosted_forwards.py /usr/local/lib/kumpedns/sync_hosted_forwards.py
+COPY scripts/ensure-forward-zones-yml-lib.sh /usr/local/lib/kumpedns/ensure-forward-zones-yml-lib.sh
 RUN mkdir -p /var/lib/kumpedns/routing /usr/local/lib/kumpedns \
-    && chmod +x /entrypoint-kumpedns.sh \
+    && chmod +x /entrypoint-kumpedns.sh /usr/local/lib/kumpedns/ensure-forward-zones-yml-lib.sh \
     && chmod 644 /usr/local/lib/kumpedns/sync_hosted_forwards.py
 COPY routing/private-suffixes.lua /var/lib/kumpedns/routing/private-suffixes.lua
 COPY routing/private-forward-zones.yml /var/lib/kumpedns/routing/private-forward-zones.yml

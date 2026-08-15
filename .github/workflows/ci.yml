@@ -77,6 +77,11 @@ jobs:
           chmod +x tests/test-pdns-recursor-dockerfile.sh
           ./tests/test-pdns-recursor-dockerfile.sh
 
+      - name: Ensure forward-zones YAML migrate unit tests
+        run: |
+          chmod +x tests/test-ensure-forward-zones-yml.sh scripts/ensure-forward-zones-yml-lib.sh
+          ./tests/test-ensure-forward-zones-yml.sh
+
       - name: Affected-repos parse unit tests
         run: |
           chmod +x tests/test-parse-affected-repos.sh .github/scripts/parse-affected-repos.sh
