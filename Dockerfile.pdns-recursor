@@ -1,4 +1,4 @@
-FROM powerdns/pdns-recursor-49:4.9.9
+FROM powerdns/pdns-recursor-54:5.4.3
 
 USER root
 # python3: HTTP reload handler + secondary hosted-zone forward-zones sync.
