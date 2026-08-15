@@ -27,6 +27,8 @@ assert_contains "${body}" "recursor.yml:/etc/powerdns/recursor.yml" "CI mounts Y
 assert_not_contains "${body}" "recursor.conf:" "CI must not mount deleted recursor.conf"
 assert_not_contains "${body}" "recursor.d/kumpedns.conf" "CI must not mount kumpedns.conf include"
 assert_contains "${body}" "pdns-auth-50:5.0.7" "CI compose pins Auth 5.0.7"
+assert_contains "${body}" "wait-for-mariadb-lib.sh:/scripts/wait-for-mariadb-lib.sh" \
+  "CI mounts wait-for-mariadb lib used by Auth entrypoint"
 
 if [ -e "${ROOT}/pdns/recursor/recursor.conf" ]; then
   echo "FAIL: pdns/recursor/recursor.conf exists (file or dir); remove it" >&2

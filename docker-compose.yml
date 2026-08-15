@@ -51,6 +51,7 @@ services:
       - ./pdns/auth/templates.d:/etc/powerdns/templates.d:ro
       - ./pdns/auth/entrypoint.sh:/entrypoint.sh:ro
       - ./scripts/bootstrap-catalog.sh:/scripts/bootstrap-catalog.sh:ro
+      - ./scripts/wait-for-mariadb-lib.sh:/scripts/wait-for-mariadb-lib.sh:ro
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     cap_add:
       - NET_BIND_SERVICE
