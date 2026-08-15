@@ -94,7 +94,7 @@ services:
       KUMPEDNS_SYNC_HOSTED_ZONES: "0"
       KUMPEDNS_SYNC_HOSTED_ZONES_INTERVAL_SEC: "15"
     volumes:
-      - kumpedns-routing:/var/lib/kumpedns/routing:ro
+      - kumpedns-routing:/var/lib/kumpedns/routing
     cap_add:
       - NET_BIND_SERVICE
     healthcheck:
@@ -120,7 +120,7 @@ services:
     environment:
       DNSDIST_API_KEY: ${DNSDIST_API_KEY}
     volumes:
-      - kumpedns-routing:/var/lib/kumpedns/routing:ro
+      - kumpedns-routing:/var/lib/kumpedns/routing
     ports:
       - "${DNSDIST_PORT:-53}:53/udp"
       - "${DNSDIST_PORT:-53}:53/tcp"

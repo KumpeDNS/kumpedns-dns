@@ -19,6 +19,7 @@ RUN mkdir -p /var/lib/kumpedns/routing /usr/local/lib/kumpedns \
     && chmod 644 /usr/local/lib/kumpedns/sync_hosted_forwards.py
 COPY routing/private-suffixes.lua /var/lib/kumpedns/routing/private-suffixes.lua
 COPY routing/private-forward-zones.yml /var/lib/kumpedns/routing/private-forward-zones.yml
+COPY routing/private-forward-zones.yml /etc/powerdns/empty-forward-zones.yml
 
 # Watch shared routing volume and hot-reload forward-zones (rec_control reload-zones).
 ENTRYPOINT ["/entrypoint-kumpedns.sh"]

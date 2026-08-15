@@ -216,12 +216,32 @@ file_watch_loop &
 http_reload_loop
 hosted_zone_sync_loop &
 
+# Recursor 5.4+ fatals if forward_zones_file is missing. Prefer the shared volume
+# path; if the mount is still empty/RO, fall back to a baked-in empty YAML via a
+# temp config so the process can start (routing-init/backend should fill the volume).
+CONFIG_DIR="${PDNS_RECURSOR_CONFIG_DIR:-/etc/powerdns}"
+if [ ! -f "${FILE}" ]; then
+  echo "kumpedns-routing: ${FILE} missing after ensure; preparing fallback" >&2
+  if [ -w "$(dirname "${FILE}")" ] 2>/dev/null; then
+    printf '%s\n' '[]' > "${FILE}" || true
+  fi
+fi
+if [ ! -f "${FILE}" ]; then
+  EMPTY_FWD="${EMPTY_FORWARD_ZONES_YML:-/etc/powerdns/empty-forward-zones.yml}"
+  TMP_CFG="$(mktemp -d /tmp/kumpedns-recursor.XXXXXX)"
+  # Keep settings but point forward_zones_file at the always-present empty list.
+  sed "s|^[[:space:]]*forward_zones_file:.*|  forward_zones_file: ${EMPTY_FWD}|" \
+    "${CONFIG_DIR}/recursor.yml" > "${TMP_CFG}/recursor.yml"
+  echo "kumpedns-routing: using empty forward-zones fallback (${EMPTY_FWD}); recreate routing-init" >&2
+  CONFIG_DIR="${TMP_CFG}"
+fi
+
 # Upstream image starts the recursor as the main process; pass through any args.
 if [ "$#" -gt 0 ]; then
   exec "$@"
 fi
 if command -v pdns_recursor >/dev/null 2>&1; then
-  exec pdns_recursor
+  exec pdns_recursor --config-dir="${CONFIG_DIR}"
 fi
 # Fallback name used by some packages
-exec pdns-recursor
+exec pdns-recursor --config-dir="${CONFIG_DIR}"
