@@ -7,6 +7,7 @@ COPY pdns/auth/pdns.conf /etc/powerdns/pdns.conf
 COPY pdns/auth/templates.d/ /etc/powerdns/templates.d/
 COPY pdns/auth/entrypoint.sh /entrypoint.sh
 COPY scripts/bootstrap-catalog.sh /scripts/bootstrap-catalog.sh
+COPY scripts/wait-for-mariadb-lib.sh /scripts/wait-for-mariadb-lib.sh
 
 RUN chmod +x /entrypoint.sh /scripts/bootstrap-catalog.sh \
     && mkdir -p /etc/powerdns/pdns.d

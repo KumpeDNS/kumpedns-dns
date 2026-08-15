@@ -97,6 +97,9 @@ base="$(render_kumpedns "" "")"
 assert_contains "${base}" "allow-notify-from=10.0.0.0/8" "default allow-notify-from includes private nets"
 assert_contains "${base}" "trusted-notification-proxy=172.28.53.13" \
   "dnsdist is always a trusted notification proxy"
+assert_contains "${base}" "zone-cache-refresh-interval=5" \
+  "short zone-cache refresh recovers after empty fill when MariaDB was down"
+assert_contains "${base}" "views=yes" "views require zone cache (cannot set interval 0)"
 
 with_proxy="$(render_kumpedns "" "203.0.113.50,198.51.100.0/24")"
 assert_contains "${with_proxy}" "trusted-notification-proxy=172.28.53.13,203.0.113.50,198.51.100.0/24" \

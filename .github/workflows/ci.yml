@@ -72,6 +72,16 @@ jobs:
           chmod +x tests/test-pdns-kumpedns-template.sh
           ./tests/test-pdns-kumpedns-template.sh
 
+      - name: wait-for-mariadb unit tests
+        run: |
+          chmod +x tests/test-wait-for-mariadb.sh scripts/wait-for-mariadb-lib.sh
+          ./tests/test-wait-for-mariadb.sh
+
+      - name: PDNS auth Dockerfile/entrypoint unit tests
+        run: |
+          chmod +x tests/test-pdns-auth-dockerfile.sh
+          ./tests/test-pdns-auth-dockerfile.sh
+
       - name: PDNS recursor Dockerfile unit tests
         run: |
           chmod +x tests/test-pdns-recursor-dockerfile.sh
