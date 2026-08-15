@@ -69,6 +69,16 @@ ensure_forward_zones_yml "${TMP}/d"
 assert_file_contains "${TMP}/d/private-forward-zones.yml" '- zone: fix.example' \
   "upgrades empty [] YAML from legacy list"
 
+# Read-only routing dir (primary compose) must not fail
+mkdir -p "${TMP}/e"
+printf '%s\n' '[]' > "${TMP}/e/private-forward-zones.yml"
+printf '%s\n' 'ro.example=172.28.53.11:5300' > "${TMP}/e/private-forward-zones.list"
+chmod a-w "${TMP}/e"
+ensure_forward_zones_yml "${TMP}/e"
+assert_eq "$(grep -c 'ro.example' "${TMP}/e/private-forward-zones.yml" || true)" "0" \
+  "skips migrate on read-only routing dir"
+chmod u+w "${TMP}/e"
+
 if [ "${fail}" -ne 0 ]; then
   echo "ensure-forward-zones-yml tests failed" >&2
   exit 1

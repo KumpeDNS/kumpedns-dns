@@ -52,21 +52,37 @@ ensure_forward_zones_yml() {
   _yml="${_dir}/private-forward-zones.yml"
   _list="${_dir}/private-forward-zones.list"
 
-  mkdir -p "${_dir}"
+  mkdir -p "${_dir}" 2>/dev/null || true
+
+  # Primary mounts this volume :ro (backend/routing-init write). Never fail startup.
+  if [ ! -d "${_dir}" ]; then
+    echo "ensure_forward_zones_yml: ${_dir} missing; skip" >&2
+    return 0
+  fi
+  if [ ! -w "${_dir}" ]; then
+    echo "ensure_forward_zones_yml: ${_dir} not writable (read-only mount); skip" >&2
+    return 0
+  fi
 
   if _kfw_yml_has_zones "${_yml}"; then
     return 0
   fi
 
   if _kfw_list_has_zones "${_list}"; then
-    _kfw_convert_list_to_yml "${_list}" "${_yml}"
+    if ! _kfw_convert_list_to_yml "${_list}" "${_yml}"; then
+      echo "ensure_forward_zones_yml: migrate failed; skip" >&2
+      return 0
+    fi
     echo "ensure_forward_zones_yml: migrated ${_list} -> ${_yml}"
     return 0
   fi
 
   if [ ! -f "${_yml}" ]; then
-    printf '%s\n' '[]' > "${_yml}"
-    echo "ensure_forward_zones_yml: created empty ${_yml}"
+    if printf '%s\n' '[]' > "${_yml}" 2>/dev/null; then
+      echo "ensure_forward_zones_yml: created empty ${_yml}"
+    else
+      echo "ensure_forward_zones_yml: could not create ${_yml}; skip" >&2
+    fi
   fi
   return 0
 }

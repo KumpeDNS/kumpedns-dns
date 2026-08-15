@@ -16,13 +16,12 @@ WATCH_SERIALS="${KUMPEDNS_WIPE_CACHE_ON_SERIAL:-1}"
 SYNC_SCRIPT="${SYNC_HOSTED_FORWARDS_SCRIPT:-/usr/local/lib/kumpedns/sync_hosted_forwards.py}"
 ENSURE_FWD_YML="${ENSURE_FORWARD_ZONES_YML:-/usr/local/lib/kumpedns/ensure-forward-zones-yml-lib.sh}"
 
-# Migrate legacy private-forward-zones.list → YAML (primary + secondary).
-if [ -x "${ENSURE_FWD_YML}" ]; then
+# Migrate legacy private-forward-zones.list → YAML when the routing volume is writable.
+# Primary mounts routing :ro — ensure must not abort this entrypoint (set -eu).
+if [ -f "${ENSURE_FWD_YML}" ]; then
   # shellcheck disable=SC1090
   . "${ENSURE_FWD_YML}"
-  ensure_forward_zones_yml "$(dirname "${FILE}")"
-elif [ -f "${ENSURE_FWD_YML}" ]; then
-  sh "${ENSURE_FWD_YML}" "$(dirname "${FILE}")"
+  ensure_forward_zones_yml "$(dirname "${FILE}")" || true
 fi
 
 checksum() {
