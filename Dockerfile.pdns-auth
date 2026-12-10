@@ -8,8 +8,14 @@ COPY pdns/auth/templates.d/ /etc/powerdns/templates.d/
 COPY pdns/auth/entrypoint.sh /entrypoint.sh
 COPY scripts/bootstrap-catalog.sh /scripts/bootstrap-catalog.sh
 COPY scripts/wait-for-mariadb-lib.sh /scripts/wait-for-mariadb-lib.sh
+COPY scripts/auth-restart-watch.sh /scripts/auth-restart-watch.sh
 
-RUN chmod +x /entrypoint.sh /scripts/bootstrap-catalog.sh \
-    && mkdir -p /etc/powerdns/pdns.d
+# mariadb client: secondary polls replicated restart_attempted_at (no host control port).
+RUN chmod +x /entrypoint.sh /scripts/bootstrap-catalog.sh /scripts/auth-restart-watch.sh \
+    && mkdir -p /etc/powerdns/pdns.d \
+    && (apt-get update \
+        && apt-get install -y --no-install-recommends mariadb-client \
+        && rm -rf /var/lib/apt/lists/* \
+      || echo "kumpedns-auth: mariadb-client install skipped (non-apt base)")
 
 ENTRYPOINT ["/bin/sh", "/entrypoint.sh"]
