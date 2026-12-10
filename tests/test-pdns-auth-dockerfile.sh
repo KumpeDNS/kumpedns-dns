@@ -20,7 +20,10 @@ assert_contains() {
 body="$(cat "${DF}")"
 ep="$(cat "${EP}")"
 assert_contains "${body}" "wait-for-mariadb-lib.sh" "Dockerfile copies wait-for-mariadb lib"
+assert_contains "${body}" "auth-restart-watch.sh" "Dockerfile copies DB restart watcher"
 assert_contains "${ep}" "wait_for_mariadb" "entrypoint waits for MariaDB before Auth start"
+assert_contains "${ep}" "auth-restart-watch.sh" "entrypoint starts DB restart watcher"
+assert_contains "${ep}" "KUMPEDNS_AUTH_PID" "entrypoint exports auth PID for restart watcher"
 
 if [ "${fail}" -ne 0 ]; then
   echo "pdns-auth dockerfile/entrypoint tests failed" >&2

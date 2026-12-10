@@ -18,6 +18,15 @@ fi
 
 /usr/local/sbin/pdns_server-startup &
 PDNS_PID=$!
+export KUMPEDNS_AUTH_PID="${PDNS_PID}"
+
+# Secondary: watch replicated restart_attempted_at and restart auth (no host port).
+WATCH="/scripts/auth-restart-watch.sh"
+if [ -f "${WATCH}" ] && [ -n "${MARIADB_SERVER_ID:-}" ] && [ -n "${KUMPEDNS_DB_PASSWORD:-}" ]; then
+  chmod +x "${WATCH}" 2>/dev/null || true
+  "${WATCH}" &
+  echo "kumpedns-auth: DB restart watcher enabled (server_id=${MARIADB_SERVER_ID})" >&2
+fi
 
 /scripts/bootstrap-catalog.sh || echo "Catalog bootstrap deferred" >&2
 
