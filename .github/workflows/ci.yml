@@ -97,6 +97,11 @@ jobs:
           chmod +x tests/test-docker-compose-recursor-mount.sh
           ./tests/test-docker-compose-recursor-mount.sh
 
+      - name: dnsdist IPv6 listen unit tests
+        run: |
+          chmod +x tests/test-dnsdist-ipv6.sh
+          ./tests/test-dnsdist-ipv6.sh
+
       - name: Affected-repos parse unit tests
         run: |
           chmod +x tests/test-parse-affected-repos.sh .github/scripts/parse-affected-repos.sh
