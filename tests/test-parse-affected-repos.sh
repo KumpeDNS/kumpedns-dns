@@ -87,6 +87,31 @@ assert_eq "$(parse_affected_repo_selection "Backend,DNS Stack,Frontend")" "Backe
 assert_eq "$(parse_affected_repo_selection "DNS Stack")" "" "DNS Stack field-only yields no remote targets"
 assert_eq "$(parse_affected_repo_selection "Frontend")" "Frontend" "issue field Frontend only"
 
+if selection_includes_dns_stack "Backend,DNS Stack,Frontend"; then
+  echo "ok: field with DNS Stack is detected"
+else
+  echo "FAIL: field with DNS Stack is detected" >&2
+  fail=1
+fi
+if selection_includes_dns_stack "Backend,Frontend"; then
+  echo "FAIL: field without DNS Stack is not treated as DNS" >&2
+  fail=1
+else
+  echo "ok: field without DNS Stack is not treated as DNS"
+fi
+if body_includes_dns_stack "${body_checks}"; then
+  echo "ok: checked DNS body box is detected"
+else
+  echo "FAIL: checked DNS body box is detected" >&2
+  fail=1
+fi
+if body_includes_dns_stack "${body_backend}"; then
+  echo "FAIL: Backend-only body is not treated as DNS" >&2
+  fail=1
+else
+  echo "ok: Backend-only body is not treated as DNS"
+fi
+
 assert_eq "$(affected_repo_slug Backend)" "KumpeDNS/kumpedns-backend" "Backend slug"
 assert_eq "$(affected_repo_slug Frontend)" "KumpeDNS/kumpedns-frontend" "Frontend slug"
 assert_eq "$(affected_repo_slug DNS)" "" "DNS has no remote slug"

@@ -1,0 +1,83 @@
+name: Close linked DNS tracker
+
+# DNS issues that do not include DNS Stack are trackers for Backend/Frontend copies.
+# When every linked copy is closed, close the DNS issue. If a linked copy is opened
+# again, reopen the DNS tracker. Updating Affected Repos on the DNS issue also
+# re-evaluates whether the tracker should close.
+#
+# Backend and Frontend call this workflow when one of those copies is closed or reopened.
+# A schedule also scans open DNS issues in case a linked-repo event was missed.
+
+on:
+  issues:
+    types: [field_added, field_removed, closed, reopened]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: DNS issue number to evaluate. Leave empty to scan open DNS issues.
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      linked_repo:
+        required: false
+        type: string
+      linked_issue_number:
+        required: false
+        type: string
+      issue_number:
+        required: false
+        type: string
+    secrets:
+      ISSUE_SYNC_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'issues' || !github.event.issue.pull_request }}
+    steps:
+      - name: Check ISSUE_SYNC_TOKEN
+        id: token
+        env:
+          ISSUE_SYNC_TOKEN: ${{ secrets.ISSUE_SYNC_TOKEN }}
+        run: |
+          if [ -z "${ISSUE_SYNC_TOKEN}" ]; then
+            echo "::warning::ISSUE_SYNC_TOKEN is not configured; skipping tracker close."
+            echo "skip=1" >> "${GITHUB_OUTPUT}"
+          else
+            echo "skip=0" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Checkout DNS sync scripts
+        if: steps.token.outputs.skip != '1'
+        uses: actions/checkout@v4
+        with:
+          repository: KumpeDNS/kumpedns-dns
+          token: ${{ secrets.ISSUE_SYNC_TOKEN }}
+
+      - name: Close or reopen DNS tracker
+        if: steps.token.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ secrets.ISSUE_SYNC_TOKEN }}
+          SOURCE_REPO: KumpeDNS/kumpedns-dns
+          LINKED_REPO: ${{ inputs.linked_repo }}
+          LINKED_ISSUE_NUMBER: ${{ inputs.linked_issue_number }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+        run: |
+          chmod +x .github/scripts/parse-affected-repos.sh \
+            .github/scripts/fetch-affected-repos-field.sh \
+            .github/scripts/close-linked-tracker.sh
+          if [ -n "${LINKED_REPO}" ] && [ -n "${LINKED_ISSUE_NUMBER}" ]; then
+            ./.github/scripts/close-linked-tracker.sh
+          elif [ -n "${ISSUE_NUMBER}" ]; then
+            ./.github/scripts/close-linked-tracker.sh
+          else
+            SCAN_OPEN=1 ./.github/scripts/close-linked-tracker.sh
+          fi

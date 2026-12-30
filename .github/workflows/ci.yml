@@ -117,6 +117,21 @@ jobs:
           chmod +x tests/test-affected-repos-field.sh .github/scripts/fetch-affected-repos-field.sh
           ./tests/test-affected-repos-field.sh
 
+      - name: Linked-issue field sync unit tests
+        run: |
+          chmod +x tests/test-sync-linked-issue-fields.sh .github/scripts/sync-affected-issues.sh
+          ./tests/test-sync-linked-issue-fields.sh
+
+      - name: Linked-tracker close unit tests
+        run: |
+          chmod +x tests/test-close-linked-tracker.sh .github/scripts/close-linked-tracker.sh
+          ./tests/test-close-linked-tracker.sh
+
+      - name: Reverse linked-issue sync unit tests
+        run: |
+          chmod +x tests/test-sync-from-linked-issue.sh .github/scripts/sync-from-linked-issue.sh
+          ./tests/test-sync-from-linked-issue.sh
+
       - name: Provision test zones
         run: |
           chmod +x tests/*.sh scripts/*.sh pdns/auth/entrypoint.sh

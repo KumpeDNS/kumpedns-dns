@@ -3,16 +3,21 @@ name: Sync Affected Repos issues
 # When a DNS issue is opened or updated, read the "Affected Repos" issue field
 # (sidebar) or issue body and create a tracking issue in Backend/Frontend if one
 # does not already exist (deduped via a synced-from marker in the target issue body).
+# Linked issues also receive the source assignees, Priority, Effort, and Affected Repos.
+# Assignee and issue-field updates retrigger the same sync. If DNS Stack is not
+# selected, the DNS issue is closed after every linked Backend/Frontend issue is closed.
 # The same sync can be started manually for one specific open issue.
 #
 # Required secret (org or repo):
 #   ISSUE_SYNC_TOKEN — PAT (classic or fine-grained) with Issues: Read & Write on
-#   KumpeDNS/kumpedns-backend and KumpeDNS/kumpedns-frontend. GITHUB_TOKEN cannot
-#   create issues in other private repositories.
+#   KumpeDNS/kumpedns-dns, KumpeDNS/kumpedns-backend, and KumpeDNS/kumpedns-frontend.
+#   GITHUB_TOKEN cannot create issues in other private repositories. The token also
+#   needs to read assignees and issue fields on the DNS issue and write them on the
+#   linked Backend/Frontend issues.
 
 on:
   issues:
-    types: [opened, edited, reopened, field_added, field_removed]
+    types: [opened, edited, reopened, assigned, unassigned, field_added, field_removed]
   workflow_dispatch:
     inputs:
       issue_number:
@@ -98,3 +103,15 @@ jobs:
           export ISSUE_URL="$(cat issue-url.txt)"
           export AFFECTED_REPOS_FIELD="$(cat affected-repos-field.txt)"
           ./.github/scripts/sync-affected-issues.sh
+
+      - name: Close tracker if DNS Stack is not affected
+        if: steps.token.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ secrets.ISSUE_SYNC_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+        run: |
+          chmod +x .github/scripts/parse-affected-repos.sh \
+            .github/scripts/fetch-affected-repos-field.sh \
+            .github/scripts/close-linked-tracker.sh
+          export ISSUE_NUMBER="$(cat issue-number.txt)"
+          ./.github/scripts/close-linked-tracker.sh

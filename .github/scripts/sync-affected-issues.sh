@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Copy a KumpeDNS/kumpedns-dns issue into Backend/Frontend when listed under Affected Repos.
+# Also keeps assignees, Priority, Effort, and Affected Repos in sync on the linked issues.
 # Requires: gh CLI authenticated with a token that can create issues in target repos.
 set -euo pipefail
 
@@ -36,16 +37,150 @@ fi
 created_links=()
 already=()
 
-issue_exists_in_target() {
+SOURCE_ASSIGNEES=""
+SOURCE_FIELDS_JSON="[]"
+
+load_source_metadata() {
+  SOURCE_ASSIGNEES="$(
+    gh api "repos/${SOURCE_REPO}/issues/${ISSUE_NUMBER}" --jq '[.assignees[].login] | join(",")'
+  )"
+  SOURCE_FIELDS_JSON="$(gh api "repos/${SOURCE_REPO}/issues/${ISSUE_NUMBER}/issue-field-values")"
+}
+
+find_synced_issue() {
   local slug="$1"
   if [ "${DRY_RUN}" = "1" ]; then
     return 1
   fi
-  # Search open+closed for our sync marker in the body.
   local q="\"${SYNC_MARKER}\" in:body repo:${slug}"
-  local count
-  count="$(gh issue list --repo "${slug}" --state all --search "${q}" --limit 5 --json number --jq 'length')"
-  [ "${count}" != "0" ] && [ -n "${count}" ]
+  gh issue list --repo "${slug}" --state all --search "${q}" --limit 5 --json number,url \
+    --jq '.[0] | select(.number != null) | "\(.number) \(.url)"'
+}
+
+source_field_entry() {
+  local name="$1"
+  printf '%s' "${SOURCE_FIELDS_JSON}" | jq -c --arg name "${name}" '
+    [.[] | select(.issue_field_name == $name)] | .[0] // empty
+  '
+}
+
+source_field_write_value() {
+  local name="$1"
+  printf '%s' "${SOURCE_FIELDS_JSON}" | jq -c --arg name "${name}" '
+    [.[] | select(.issue_field_name == $name)] | .[0] as $field
+    | if $field == null then
+        empty
+      elif $field.data_type == "single_select" then
+        $field.single_select_option.name // empty
+      elif $field.data_type == "multi_select" then
+        [$field.multi_select_options[]?.name]
+      else
+        $field.value
+      end
+  '
+}
+
+target_field_id() {
+  local fields_json="$1"
+  local name="$2"
+  printf '%s' "${fields_json}" | jq -r --arg name "${name}" '
+    [.[] | select(.issue_field_name == $name)] | .[0].issue_field_id // empty
+  '
+}
+
+sync_assignees() {
+  local slug="$1"
+  local number="$2"
+  local target_assignees login
+  local -a source_list=()
+  local -a target_list=()
+
+  target_assignees="$(
+    gh api "repos/${slug}/issues/${number}" --jq '[.assignees[].login] | join(",")'
+  )"
+
+  if [ -n "${SOURCE_ASSIGNEES}" ]; then
+    IFS=',' read -r -a source_list <<<"${SOURCE_ASSIGNEES}"
+  fi
+  if [ -n "${target_assignees}" ]; then
+    IFS=',' read -r -a target_list <<<"${target_assignees}"
+  fi
+
+  if [ "${#source_list[@]}" -gt 0 ]; then
+    for login in "${source_list[@]}"; do
+      [ -n "${login}" ] || continue
+      case ",${target_assignees}," in
+        *",${login},"*) ;;
+        *)
+          if ! gh issue edit "${number}" --repo "${slug}" --add-assignee "${login}" >/dev/null; then
+            echo "Warning: could not assign ${login} on ${slug}#${number}" >&2
+          fi
+          ;;
+      esac
+    done
+  fi
+
+  if [ "${#target_list[@]}" -gt 0 ]; then
+    for login in "${target_list[@]}"; do
+      [ -n "${login}" ] || continue
+      case ",${SOURCE_ASSIGNEES}," in
+        *",${login},"*) ;;
+        *)
+          if ! gh issue edit "${number}" --repo "${slug}" --remove-assignee "${login}" >/dev/null; then
+            echo "Warning: could not unassign ${login} on ${slug}#${number}" >&2
+          fi
+          ;;
+      esac
+    done
+  fi
+}
+
+sync_issue_fields() {
+  local slug="$1"
+  local number="$2"
+  local name field_id value payload='[]'
+  local target_fields source_entry
+
+  target_fields="$(gh api "repos/${slug}/issues/${number}/issue-field-values")"
+
+  for name in Priority Effort "Affected Repos"; do
+    source_entry="$(source_field_entry "${name}")"
+    value="$(source_field_write_value "${name}")"
+    if [ -n "${source_entry}" ] && [ -n "${value}" ] && [ "${value}" != "[]" ]; then
+      field_id="$(printf '%s' "${source_entry}" | jq -r '.issue_field_id')"
+      payload="$(
+        jq -c --argjson id "${field_id}" --argjson value "${value}" \
+          '. + [{field_id: $id, value: $value}]' <<<"${payload}"
+      )"
+    else
+      field_id="$(target_field_id "${target_fields}" "${name}")"
+      if [ -n "${field_id}" ]; then
+        gh api --method DELETE \
+          "repos/${slug}/issues/${number}/issue-field-values/${field_id}" >/dev/null
+      fi
+    fi
+  done
+
+  if [ "${payload}" != "[]" ]; then
+    gh api --method POST \
+      "repos/${slug}/issues/${number}/issue-field-values" \
+      --input - <<<"{\"issue_field_values\":${payload}}" >/dev/null
+  fi
+}
+
+sync_linked_issue_metadata() {
+  local slug="$1"
+  local number="$2"
+  local url="$3"
+
+  if [ "${DRY_RUN}" = "1" ]; then
+    echo "DRY_RUN: would sync assignees and fields to ${slug}#${number:-dry-run}"
+    return 0
+  fi
+
+  sync_assignees "${slug}" "${number}"
+  sync_issue_fields "${slug}" "${number}"
+  echo "Synced assignees, Priority, Effort, and Affected Repos to ${url}"
 }
 
 create_synced_issue() {
@@ -54,9 +189,14 @@ create_synced_issue() {
   slug="$(affected_repo_slug "${label}")"
   [ -n "${slug}" ] || return 0
 
-  if issue_exists_in_target "${slug}"; then
-    echo "Already synced to ${slug} (${SYNC_MARKER})"
+  local existing number url
+  existing="$(find_synced_issue "${slug}" || true)"
+  if [ -n "${existing}" ]; then
+    number="${existing%% *}"
+    url="${existing#* }"
+    echo "Already synced to ${slug} (${SYNC_MARKER}); updating linked fields"
     already+=("${slug}")
+    sync_linked_issue_metadata "${slug}" "${number}" "${url}"
     return 0
   fi
 
@@ -89,10 +229,10 @@ EOF
   if [ "${DRY_RUN}" = "1" ]; then
     echo "DRY_RUN: would create issue in ${slug}: ${title}"
     created_links+=("${slug}#(dry-run)")
+    sync_linked_issue_metadata "${slug}" "" "${slug}#(dry-run)"
     return 0
   fi
 
-  local url
   url="$(
     gh issue create \
       --repo "${slug}" \
@@ -101,7 +241,11 @@ EOF
   )"
   echo "Created ${url}"
   created_links+=("${url}")
+  number="${url##*/}"
+  sync_linked_issue_metadata "${slug}" "${number}" "${url}"
 }
+
+load_source_metadata
 
 for label in ${targets}; do
   create_synced_issue "${label}"
@@ -115,5 +259,5 @@ if [ "${#created_links[@]}" -gt 0 ] && [ "${DRY_RUN}" != "1" ]; then
   done
   gh issue comment "${ISSUE_NUMBER}" --repo "${SOURCE_REPO}" --body "${comment}"
 elif [ "${#already[@]}" -gt 0 ]; then
-  echo "All selected targets already have synced issues."
+  echo "Updated linked issue fields on existing synced issues."
 fi
