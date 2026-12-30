@@ -1,8 +1,8 @@
 name: Sync Affected Repos issues
 
-# When a DNS issue is opened or updated, read the "Affected Repos" field from the
-# issue body and create a tracking issue in Backend/Frontend if one does not
-# already exist (deduped via a synced-from marker in the target issue body).
+# When a DNS issue is opened or updated, read the "Affected Repos" issue field
+# (sidebar) or issue body and create a tracking issue in Backend/Frontend if one
+# does not already exist (deduped via a synced-from marker in the target issue body).
 # The same sync can be started manually for one specific open issue.
 #
 # Required secret (org or repo):
@@ -12,7 +12,7 @@ name: Sync Affected Repos issues
 
 on:
   issues:
-    types: [opened, edited, reopened]
+    types: [opened, edited, reopened, field_added, field_removed]
   workflow_dispatch:
     inputs:
       issue_number:
@@ -71,6 +71,16 @@ jobs:
           chmod +x .github/scripts/write-sync-issue-payload.sh
           ./.github/scripts/write-sync-issue-payload.sh
 
+      - name: Read Affected Repos issue field
+        if: steps.token.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ github.repository }}
+        run: |
+          chmod +x .github/scripts/fetch-affected-repos-field.sh
+          export ISSUE_NUMBER="$(cat issue-number.txt)"
+          ./.github/scripts/fetch-affected-repos-field.sh > affected-repos-field.txt
+
       - name: Sync to Backend / Frontend
         if: steps.token.outputs.skip != '1'
         env:
@@ -86,4 +96,5 @@ jobs:
           export ISSUE_TITLE="$(cat issue-title.txt)"
           export ISSUE_BODY="$(cat issue-body.md)"
           export ISSUE_URL="$(cat issue-url.txt)"
+          export AFFECTED_REPOS_FIELD="$(cat affected-repos-field.txt)"
           ./.github/scripts/sync-affected-issues.sh

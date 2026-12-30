@@ -81,9 +81,16 @@ EOF
 )"
 assert_eq "$(parse_affected_repos "${body_none}")" "" "missing field → empty"
 
+# Issue #43 stores Affected Repos as a sidebar multi-select, not in the body.
+assert_eq "$(parse_affected_repos "allow for DNAME records")" "" "plain body without field → empty"
+assert_eq "$(parse_affected_repo_selection "Backend,DNS Stack,Frontend")" "Backend Frontend" "issue field multi-select value"
+assert_eq "$(parse_affected_repo_selection "DNS Stack")" "" "DNS Stack field-only yields no remote targets"
+assert_eq "$(parse_affected_repo_selection "Frontend")" "Frontend" "issue field Frontend only"
+
 assert_eq "$(affected_repo_slug Backend)" "KumpeDNS/kumpedns-backend" "Backend slug"
 assert_eq "$(affected_repo_slug Frontend)" "KumpeDNS/kumpedns-frontend" "Frontend slug"
 assert_eq "$(affected_repo_slug DNS)" "" "DNS has no remote slug"
+assert_eq "$(affected_repo_slug "DNS Stack")" "" "DNS Stack has no remote slug"
 assert_eq "$(affected_repo_slug Other)" "" "unknown → empty"
 
 if [ "${fail}" -ne 0 ]; then

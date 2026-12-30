@@ -12,12 +12,22 @@ ISSUE_NUMBER="${ISSUE_NUMBER:?ISSUE_NUMBER is required}"
 ISSUE_TITLE="${ISSUE_TITLE:?ISSUE_TITLE is required}"
 ISSUE_BODY="${ISSUE_BODY-}"
 ISSUE_URL="${ISSUE_URL:-https://github.com/${SOURCE_REPO}/issues/${ISSUE_NUMBER}}"
+AFFECTED_REPOS_FIELD="${AFFECTED_REPOS_FIELD-}"
 DRY_RUN="${DRY_RUN:-0}"
 
 SYNC_MARKER_PREFIX="synced-from:"
 SYNC_MARKER="${SYNC_MARKER_PREFIX} ${SOURCE_REPO}#${ISSUE_NUMBER}"
 
-targets="$(parse_affected_repos "${ISSUE_BODY}")"
+if [ -z "${AFFECTED_REPOS_FIELD}" ] && [ -f affected-repos-field.txt ]; then
+  AFFECTED_REPOS_FIELD="$(cat affected-repos-field.txt)"
+fi
+
+# Prefer the sidebar issue field; fall back to the issue body for older forms.
+if [ -n "${AFFECTED_REPOS_FIELD}" ]; then
+  targets="$(parse_affected_repo_selection "${AFFECTED_REPOS_FIELD}")"
+else
+  targets="$(parse_affected_repos "${ISSUE_BODY}")"
+fi
 if [ -z "${targets}" ]; then
   echo "No Backend/Frontend targets in Affected Repos — nothing to sync."
   exit 0

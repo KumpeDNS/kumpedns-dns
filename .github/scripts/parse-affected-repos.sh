@@ -1,15 +1,46 @@
 #!/usr/bin/env bash
-# Parse "Affected Repos" from a GitHub issue body (issue form or freeform).
+# Parse "Affected Repos" from a GitHub issue body (issue form or freeform)
+# or from the sidebar multi-select issue field.
 # Sourced by sync workflow + unit tests. Safe to source (no main side effects).
 
-# Map UI labels → remote slugs. DNS is the source repo (no copy).
+# Map UI labels → remote slugs. DNS / DNS Stack is the source repo (no copy).
 affected_repo_slug() {
   case "$1" in
     Backend | backend) echo "KumpeDNS/kumpedns-backend" ;;
     Frontend | frontend) echo "KumpeDNS/kumpedns-frontend" ;;
-    DNS | dns) echo "" ;;
+    DNS | dns | "DNS Stack" | "dns stack") echo "" ;;
     *) echo "" ;;
   esac
+}
+
+# Parse a comma-separated Affected Repos value such as "Backend,DNS Stack,Frontend".
+# stdout: space-separated unique labels among Backend Frontend (never DNS), sorted.
+parse_affected_repo_selection() {
+  local text="$1"
+  local token
+  local -a found=()
+
+  [ -n "${text}" ] || {
+    echo ""
+    return 0
+  }
+
+  while IFS= read -r token || [ -n "${token}" ]; do
+    token="$(printf '%s' "${token}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    [ -n "${token}" ] || continue
+    case "$(printf '%s' "${token}" | tr '[:upper:]' '[:lower:]')" in
+      backend) found+=("Backend") ;;
+      frontend) found+=("Frontend") ;;
+    esac
+  done < <(printf '%s\n' "${text}" | tr ',' '\n')
+
+  if [ "${#found[@]}" -eq 0 ]; then
+    echo ""
+    return 0
+  fi
+
+  printf '%s\n' "${found[@]}" | sort -u | tr '\n' ' ' | sed -E 's/[[:space:]]+$//'
+  echo
 }
 
 # stdout: space-separated unique labels among Backend Frontend (never DNS), sorted.

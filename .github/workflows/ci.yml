@@ -112,6 +112,11 @@ jobs:
           chmod +x tests/test-sync-affected-issues-dispatch.sh .github/scripts/write-sync-issue-payload.sh
           ./tests/test-sync-affected-issues-dispatch.sh
 
+      - name: Affected-repos issue field unit tests
+        run: |
+          chmod +x tests/test-affected-repos-field.sh .github/scripts/fetch-affected-repos-field.sh
+          ./tests/test-affected-repos-field.sh
+
       - name: Provision test zones
         run: |
           chmod +x tests/*.sh scripts/*.sh pdns/auth/entrypoint.sh
