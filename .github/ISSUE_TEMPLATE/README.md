@@ -19,3 +19,5 @@
 #    `kumpedns-backend` and `kumpedns-frontend`.
 # 2. Add it as repository (or org) secret **`ISSUE_SYNC_TOKEN`** on `kumpedns-dns`.
 # 3. Open or edit an issue with Affected Repos = Backend and/or Frontend.
+# 4. To sync an existing open issue, run **Sync Affected Repos issues** from the
+#    Actions tab and enter that issue number.

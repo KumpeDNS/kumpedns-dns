@@ -35,7 +35,8 @@ body:
       label: Affected Repos
       description: >
         Select every repo that needs its own tracking issue. Backend and Frontend
-        copies are created automatically when this issue is opened or updated
+        copies are created automatically when this issue is opened or updated,
+        or when the sync workflow is run manually for this issue
         (requires the sync workflow secret). DNS is this repository.
       multiple: true
       options:

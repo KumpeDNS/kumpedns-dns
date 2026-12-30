@@ -3,6 +3,7 @@ name: Sync Affected Repos issues
 # When a DNS issue is opened or updated, read the "Affected Repos" field from the
 # issue body and create a tracking issue in Backend/Frontend if one does not
 # already exist (deduped via a synced-from marker in the target issue body).
+# The same sync can be started manually for one specific open issue.
 #
 # Required secret (org or repo):
 #   ISSUE_SYNC_TOKEN — PAT (classic or fine-grained) with Issues: Read & Write on
@@ -12,19 +13,25 @@ name: Sync Affected Repos issues
 on:
   issues:
     types: [opened, edited, reopened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Open issue number in this repository to sync
+        required: true
+        type: string
 
 permissions:
   contents: read
   issues: write
 
 concurrency:
-  group: sync-affected-issues-${{ github.event.issue.number }}
+  group: sync-affected-issues-v2-${{ github.event.issue.number || inputs.issue_number }}
   cancel-in-progress: true
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-    if: ${{ !github.event.issue.pull_request }}
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.issue.pull_request }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,8 +48,8 @@ jobs:
             echo "skip=0" >> "${GITHUB_OUTPUT}"
           fi
 
-      - name: Write issue payload files
-        if: steps.token.outputs.skip != '1'
+      - name: Write issue payload files from event
+        if: steps.token.outputs.skip != '1' && github.event_name == 'issues'
         uses: actions/github-script@v7
         with:
           script: |
@@ -52,6 +59,17 @@ jobs:
             fs.writeFileSync('issue-body.md', issue.body || '');
             fs.writeFileSync('issue-url.txt', issue.html_url || '');
             fs.writeFileSync('issue-number.txt', String(issue.number));
+
+      - name: Write issue payload files from manual issue number
+        if: steps.token.outputs.skip != '1' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ github.repository }}
+          EVENT_NAME: workflow_dispatch
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+        run: |
+          chmod +x .github/scripts/write-sync-issue-payload.sh
+          ./.github/scripts/write-sync-issue-payload.sh
 
       - name: Sync to Backend / Frontend
         if: steps.token.outputs.skip != '1'
