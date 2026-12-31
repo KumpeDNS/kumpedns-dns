@@ -3,8 +3,8 @@ name: Sync Affected Repos issues
 # When a DNS issue is opened or updated, read the "Affected Repos" issue field
 # (sidebar) or issue body and create a tracking issue in Backend/Frontend if one
 # does not already exist (deduped via a synced-from marker in the target issue body).
-# Linked issues also receive the source assignees, Priority, Effort, and Affected Repos.
-# Assignee and issue-field updates retrigger the same sync. If DNS Stack is not
+# Linked issues also receive the source assignees, Priority, Effort, Affected Repos, and issue type.
+# Assignee, issue-field, and issue-type updates retrigger the same sync. If DNS Stack is not
 # selected, the DNS issue is closed after every linked Backend/Frontend issue is closed.
 # The same sync can be started manually for one specific open issue.
 #
@@ -17,7 +17,7 @@ name: Sync Affected Repos issues
 
 on:
   issues:
-    types: [opened, edited, reopened, assigned, unassigned, field_added, field_removed]
+    types: [opened, edited, reopened, assigned, unassigned, field_added, field_removed, typed, untyped]
   workflow_dispatch:
     inputs:
       issue_number:

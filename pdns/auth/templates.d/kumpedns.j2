@@ -25,6 +25,8 @@ allow-notify-from=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8{% if KUMPE
 # Extra notify-only primaries (e.g. ClouDNS IPs hitting :5300) go in KUMPEDNS_TRUSTED_NOTIFICATION_PROXY.
 trusted-notification-proxy=172.28.53.13{% if KUMPEDNS_TRUSTED_NOTIFICATION_PROXY %},{{ KUMPEDNS_TRUSTED_NOTIFICATION_PROXY }}{% endif %}
 gmysql-dnssec=yes
+# RFC 6672: synthesize CNAMEs from DNAME records (PowerDNS default is off).
+dname-processing=yes
 views=yes
 # views=yes requires the zone cache (interval 0 is invalid). Keep this short so Auth recovers
 # within seconds if it started while MariaDB was briefly unreachable (empty zone cache → REFUSED).

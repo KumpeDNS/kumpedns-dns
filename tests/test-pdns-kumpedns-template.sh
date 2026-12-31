@@ -100,6 +100,8 @@ assert_contains "${base}" "trusted-notification-proxy=172.28.53.13" \
 assert_contains "${base}" "zone-cache-refresh-interval=5" \
   "short zone-cache refresh recovers after empty fill when MariaDB was down"
 assert_contains "${base}" "views=yes" "views require zone cache (cannot set interval 0)"
+assert_contains "${base}" "dname-processing=yes" \
+  "DNAME substitution and CNAME synthesis are enabled"
 
 with_proxy="$(render_kumpedns "" "203.0.113.50,198.51.100.0/24")"
 assert_contains "${with_proxy}" "trusted-notification-proxy=172.28.53.13,203.0.113.50,198.51.100.0/24" \

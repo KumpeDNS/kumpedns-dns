@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit tests for syncing assignees and fields from a linked Backend/Frontend issue.
+# Unit tests for syncing assignees, fields, and issue type from a linked Backend/Frontend issue.
 set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 SCRIPT="${ROOT}/.github/scripts/sync-from-linked-issue.sh"
@@ -53,10 +53,21 @@ assert_file() {
 assert_file "${SCRIPT}" "reverse sync script exists"
 assert_file "${WORKFLOW}" "reverse sync workflow exists"
 assert_contains "$(cat "${WORKFLOW}")" "workflow_call:" "DNS repo exposes a callable reverse-sync workflow"
-assert_contains "$(cat "${BACKEND_WORKFLOW}")" "sync-from-linked-issue.yml" "backend calls reverse sync"
-assert_contains "$(cat "${FRONTEND_WORKFLOW}")" "sync-from-linked-issue.yml" "frontend calls reverse sync"
-assert_contains "$(cat "${BACKEND_WORKFLOW}")" "assigned, unassigned, field_added, field_removed" "backend reruns on assignee and field changes"
-assert_contains "$(cat "${FRONTEND_WORKFLOW}")" "assigned, unassigned, field_added, field_removed" "frontend reruns on assignee and field changes"
+assert_contains "$(cat "${WORKFLOW}")" "issue type" "reverse sync workflow documents issue type"
+if [ -f "${BACKEND_WORKFLOW}" ]; then
+  assert_contains "$(cat "${BACKEND_WORKFLOW}")" "sync-from-linked-issue.yml" "backend calls reverse sync"
+  assert_contains "$(cat "${BACKEND_WORKFLOW}")" "assigned, unassigned, field_added, field_removed" "backend reruns on assignee and field changes"
+  assert_contains "$(cat "${BACKEND_WORKFLOW}")" "typed, untyped" "backend reruns on issue type changes"
+else
+  echo "ok: skip backend reverse-sync caller checks (sibling repo not checked out)"
+fi
+if [ -f "${FRONTEND_WORKFLOW}" ]; then
+  assert_contains "$(cat "${FRONTEND_WORKFLOW}")" "sync-from-linked-issue.yml" "frontend calls reverse sync"
+  assert_contains "$(cat "${FRONTEND_WORKFLOW}")" "assigned, unassigned, field_added, field_removed" "frontend reruns on assignee and field changes"
+  assert_contains "$(cat "${FRONTEND_WORKFLOW}")" "typed, untyped" "frontend reruns on issue type changes"
+else
+  echo "ok: skip frontend reverse-sync caller checks (sibling repo not checked out)"
+fi
 
 if [ ! -f "${SCRIPT}" ]; then
   echo "sync-from-linked-issue tests failed" >&2
@@ -183,15 +194,27 @@ if [ "${cmd}" = "issue" ]; then
       repo=""
       action=""
       login=""
+      type_name=""
+      remove_type=0
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --repo) repo="$2"; shift 2 ;;
           --add-assignee) action="add"; login="$2"; shift 2 ;;
           --remove-assignee) action="remove"; login="$2"; shift 2 ;;
+          --type) type_name="$2"; shift 2 ;;
+          --remove-type) remove_type=1; shift ;;
           *) shift ;;
         esac
       done
-      printf '%s %s %s\n' "${action}" "${login}" "${repo}#${number}" >>"${state}/assignee-edits.log"
+      if [ -n "${action}" ]; then
+        printf '%s %s %s\n' "${action}" "${login}" "${repo}#${number}" >>"${state}/assignee-edits.log"
+      fi
+      if [ -n "${type_name}" ]; then
+        printf 'set %s %s#%s\n' "${type_name}" "${repo}" "${number}" >>"${state}/type-edits.log"
+      fi
+      if [ "${remove_type}" = "1" ]; then
+        printf 'remove %s#%s\n' "${repo}" "${number}" >>"${state}/type-edits.log"
+      fi
       exit 0
       ;;
   esac
@@ -207,7 +230,8 @@ write_linked_backend() {
 {
   "number": 22,
   "body": "<!-- synced-from: KumpeDNS/kumpedns-dns#43 -->\n\nCopied from DNS.",
-  "assignees": [{"login": "backenddev"}]
+  "assignees": [{"login": "backenddev"}],
+  "type": {"name": "Feature"}
 }
 JSON
   cat >"${state}/backend-fields.json" <<'JSON'
@@ -240,7 +264,7 @@ JSON
 
 write_stale_dns_and_frontend() {
   cat >"${state}/dns-issue.json" <<'JSON'
-{"number": 43, "assignees": [{"login": "justinkumpe"}]}
+{"number": 43, "assignees": [{"login": "justinkumpe"}], "type": {"name": "Bug"}}
 JSON
   cat >"${state}/dns-fields.json" <<'JSON'
 [
@@ -256,7 +280,7 @@ JSON
 [{"number": 17, "body": "<!-- synced-from: KumpeDNS/kumpedns-dns#43 -->"}]
 JSON
   cat >"${state}/frontend-issue.json" <<'JSON'
-{"number": 17, "assignees": []}
+{"number": 17, "assignees": [], "type": {"name": "Bug"}}
 JSON
   echo '[]' >"${state}/frontend-fields.json"
 }
@@ -264,6 +288,7 @@ JSON
 run_reverse() {
   : >"${tmpdir}/gh.log"
   : >"${state}/assignee-edits.log"
+  : >"${state}/type-edits.log"
   : >"${state}/dns-fields-delete.log"
   : >"${state}/frontend-fields-delete.log"
   rm -f "${state}/dns-fields-post.json" "${state}/frontend-fields-post.json"
@@ -294,6 +319,8 @@ assert_contains "${out}" "KumpeDNS/kumpedns-dns#43" "finds the DNS tracker from 
 assert_contains "$(cat "${state}/assignee-edits.log")" "add backenddev KumpeDNS/kumpedns-dns#43" "copies linked assignee onto DNS"
 assert_contains "$(cat "${state}/assignee-edits.log")" "remove justinkumpe KumpeDNS/kumpedns-dns#43" "removes DNS assignee not on the linked issue"
 assert_contains "$(cat "${state}/assignee-edits.log")" "add backenddev KumpeDNS/kumpedns-frontend#17" "copies linked assignee onto the sibling issue"
+assert_contains "$(cat "${state}/type-edits.log")" "set Feature KumpeDNS/kumpedns-dns#43" "copies linked issue type back to DNS"
+assert_contains "$(cat "${state}/type-edits.log")" "set Feature KumpeDNS/kumpedns-frontend#17" "copies linked issue type onto the sibling issue"
 dns_post="$(cat "${state}/dns-fields-post.json" 2>/dev/null || true)"
 assert_contains "${dns_post}" '"value":"Urgent"' "copies Priority back to DNS"
 assert_contains "${dns_post}" '"value":"High"' "copies Effort back to DNS"
@@ -320,7 +347,7 @@ assert_eq "$(cat "${state}/assignee-edits.log")" "" "does not edit assignees for
 # Already matching values should not write, to avoid sync loops.
 write_linked_backend
 cat >"${state}/dns-issue.json" <<'JSON'
-{"number": 43, "assignees": [{"login": "backenddev"}]}
+{"number": 43, "assignees": [{"login": "backenddev"}], "type": {"name": "Feature"}}
 JSON
 cat >"${state}/dns-fields.json" <<'JSON'
 [
@@ -348,7 +375,7 @@ cat >"${state}/dns-fields.json" <<'JSON'
 ]
 JSON
 cat >"${state}/frontend-issue.json" <<'JSON'
-{"number": 17, "assignees": [{"login": "backenddev"}]}
+{"number": 17, "assignees": [{"login": "backenddev"}], "type": {"name": "Feature"}}
 JSON
 cat >"${state}/frontend-fields.json" <<'JSON'
 [
@@ -384,6 +411,7 @@ else
   fail=1
 fi
 assert_eq "$(cat "${state}/assignee-edits.log")" "" "does not rewrite matching assignees"
+assert_eq "$(cat "${state}/type-edits.log")" "" "does not rewrite matching issue types"
 assert_eq "$(cat "${state}/dns-fields-post.json" 2>/dev/null || true)" "" "does not rewrite matching DNS fields"
 assert_eq "$(cat "${state}/frontend-fields-post.json" 2>/dev/null || true)" "" "does not rewrite matching sibling fields"
 

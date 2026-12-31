@@ -41,7 +41,8 @@ assert_not_contains() {
 workflow="$(cat "${WORKFLOW}")"
 assert_contains "${workflow}" "assigned, unassigned" "workflow reruns when assignees change"
 assert_contains "${workflow}" "field_added, field_removed" "workflow reruns when issue fields change"
-assert_contains "${workflow}" "Priority, Effort, and Affected Repos" "workflow documents field sync"
+assert_contains "${workflow}" "typed, untyped" "workflow reruns when issue type changes"
+assert_contains "${workflow}" "Priority, Effort, Affected Repos, and issue type" "workflow documents field and type sync"
 assert_contains "${workflow}" "close-linked-tracker.sh" "sync also re-evaluates tracker close"
 
 tmpdir="$(mktemp -d)"
@@ -179,15 +180,27 @@ if [ "${cmd}" = "issue" ]; then
       repo=""
       action=""
       login=""
+      type_name=""
+      remove_type=0
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --repo) repo="$2"; shift 2 ;;
           --add-assignee) action="add"; login="$2"; shift 2 ;;
           --remove-assignee) action="remove"; login="$2"; shift 2 ;;
+          --type) type_name="$2"; shift 2 ;;
+          --remove-type) remove_type=1; shift ;;
           *) shift ;;
         esac
       done
-      printf '%s %s %s\n' "${action}" "${login}" "${repo}#${number}" >>"${state}/assignee-edits.log"
+      if [ -n "${action}" ]; then
+        printf '%s %s %s\n' "${action}" "${login}" "${repo}#${number}" >>"${state}/assignee-edits.log"
+      fi
+      if [ -n "${type_name}" ]; then
+        printf 'set %s %s#%s\n' "${type_name}" "${repo}" "${number}" >>"${state}/type-edits.log"
+      fi
+      if [ "${remove_type}" = "1" ]; then
+        printf 'remove %s#%s\n' "${repo}" "${number}" >>"${state}/type-edits.log"
+      fi
       exit 0
       ;;
     comment)
@@ -206,7 +219,8 @@ write_source_issue() {
 {
   "number": 43,
   "title": "[feature] DNAME Records",
-  "assignees": [{"login": "justinkumpe"}]
+  "assignees": [{"login": "justinkumpe"}],
+  "type": {"name": "Feature"}
 }
 JSON
 }
@@ -246,6 +260,7 @@ JSON
 run_sync() {
   : >"${tmpdir}/gh.log"
   : >"${state}/assignee-edits.log"
+  : >"${state}/type-edits.log"
   : >"${state}/backend-fields-delete.log"
   rm -f "${state}/backend-fields-post.json"
   (
@@ -269,7 +284,7 @@ write_source_issue
 write_source_fields
 rm -f "${state}/backend-linked.json"
 cat >"${state}/backend-issue.json" <<'JSON'
-{"number": 12, "assignees": []}
+{"number": 12, "assignees": [], "type": {"name": "Bug"}}
 JSON
 echo '[]' >"${state}/backend-fields.json"
 
@@ -282,6 +297,7 @@ else
 fi
 assert_contains "${out}" "Created https://github.com/KumpeDNS/kumpedns-backend/issues/12" "creates backend tracking issue"
 assert_contains "$(cat "${state}/assignee-edits.log")" "add justinkumpe KumpeDNS/kumpedns-backend#12" "copies assignee onto new linked issue"
+assert_contains "$(cat "${state}/type-edits.log")" "set Feature KumpeDNS/kumpedns-backend#12" "copies Feature type onto new linked issue"
 post="$(cat "${state}/backend-fields-post.json" 2>/dev/null || true)"
 assert_contains "${post}" '"field_id":43765427' "posts Priority field id"
 assert_contains "${post}" '"value":"High"' "posts Priority option name"
@@ -297,7 +313,7 @@ cat >"${state}/backend-linked.json" <<'JSON'
 [{"number": 12, "url": "https://github.com/KumpeDNS/kumpedns-backend/issues/12"}]
 JSON
 cat >"${state}/backend-issue.json" <<'JSON'
-{"number": 12, "assignees": [{"login": "someoneelse"}]}
+{"number": 12, "assignees": [{"login": "someoneelse"}], "type": {"name": "Bug"}}
 JSON
 cat >"${state}/backend-fields.json" <<'JSON'
 [
@@ -322,8 +338,43 @@ assert_contains "${out}" "Updated linked issue fields on existing synced issues.
 assert_not_contains "$(cat "${tmpdir}/gh.log")" "issue create" "does not recreate linked issue"
 assert_contains "$(cat "${state}/assignee-edits.log")" "add justinkumpe KumpeDNS/kumpedns-backend#12" "adds missing source assignee"
 assert_contains "$(cat "${state}/assignee-edits.log")" "remove someoneelse KumpeDNS/kumpedns-backend#12" "removes assignee not on source"
+assert_contains "$(cat "${state}/type-edits.log")" "set Feature KumpeDNS/kumpedns-backend#12" "updates linked issue type from Bug to Feature"
 post="$(cat "${state}/backend-fields-post.json" 2>/dev/null || true)"
 assert_contains "${post}" '"value":"High"' "updates Priority on existing linked issue"
+
+# Matching issue types are left alone.
+cat >"${state}/backend-issue.json" <<'JSON'
+{"number": 12, "assignees": [{"login": "justinkumpe"}], "type": {"name": "Feature"}}
+JSON
+if out="$(run_sync)"; then
+  echo "ok: matching-type path succeeds"
+else
+  echo "FAIL: matching-type path succeeds" >&2
+  echo "${out}" >&2
+  fail=1
+fi
+assert_eq "$(cat "${state}/type-edits.log")" "" "does not rewrite a matching issue type"
+
+# Clearing the source issue type removes it on the linked issue.
+cat >"${state}/source-issue.json" <<'JSON'
+{
+  "number": 43,
+  "title": "[feature] DNAME Records",
+  "assignees": [{"login": "justinkumpe"}],
+  "type": null
+}
+JSON
+cat >"${state}/backend-issue.json" <<'JSON'
+{"number": 12, "assignees": [{"login": "justinkumpe"}], "type": {"name": "Feature"}}
+JSON
+if out="$(run_sync)"; then
+  echo "ok: clear-type path succeeds"
+else
+  echo "FAIL: clear-type path succeeds" >&2
+  echo "${out}" >&2
+  fail=1
+fi
+assert_contains "$(cat "${state}/type-edits.log")" "remove KumpeDNS/kumpedns-backend#12" "clears linked issue type when source is untyped"
 
 # Clearing a source field deletes it on the linked issue.
 write_source_issue

@@ -16,6 +16,7 @@ Features:
 - **gmysql** backend with official PowerDNS schema
 - **Catalog zones** (RFC 9432) for multi-node zone provisioning
 - **DNSSEC** signing (`dnssec=default`)
+- **DNAME** processing (`dname-processing=yes`) so subtree aliases synthesize CNAMEs
 - **Views** enabled (`views=yes`) for split-horizon (requires PowerDNS 5.0 auth image)
 - **Primary/secondary** node roles via environment variables
 - **MariaDB replication** for Tier-1 → Tier-2 data sync
@@ -66,6 +67,7 @@ Configuration: [`pdns/auth/pdns.conf`](pdns/auth/pdns.conf)
 - API on port 8081
 - Catalog zone auto-assignment via `default-catalog-zone`
 - AXFR/NOTIFY restricted to RFC1918 networks
+- `dname-processing=yes` so DNAME records synthesize CNAMEs for names below the owner
 
 ### Recursor
 
@@ -73,7 +75,7 @@ Configuration: [`pdns/recursor/recursor.conf`](pdns/recursor/recursor.conf)
 
 - `forward-zones` / dnsdist suffix rules for **all hosted zones** are generated under [`routing/`](routing/) when zones are created/updated in the UI
 - **Secondaries** set `KUMPEDNS_SYNC_HOSTED_ZONES=1` so the recursor rebuilds the forward list from local pdns-auth (no control plane)
-- Recursor forwards those suffixes to `pdns-auth`, then chases CNAMEs to public targets via `8.8.8.8` / `1.1.1.1`
+- Recursor forwards those suffixes to `pdns-auth`, then chases CNAME and DNAME answers to public targets via `8.8.8.8` / `1.1.1.1`
 - `allow-from` restricts direct recursor access to trusted networks (dnsdist source is on the docker RFC1918 net)
 
 ### dnsdist
@@ -81,7 +83,7 @@ Configuration: [`pdns/recursor/recursor.conf`](pdns/recursor/recursor.conf)
 Configuration: [`dnsdist/dnsdist.conf`](dnsdist/dnsdist.conf)
 
 - RD=0 → authoritative pool
-- RD=1 + hosted zone suffix → **recursor** (auth via forward-zones; required so CNAME chains complete)
+- RD=1 + hosted zone suffix → **recursor** (auth via forward-zones; required so CNAME and DNAME chains complete)
 - RD=1 otherwise → recursor (public internet)
 
 ## Clustering
