@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy assignees, Priority, Effort, and Affected Repos from a linked
+# Copy assignees, Priority, Effort, Affected Repos, and issue type from a linked
 # Backend/Frontend issue back to the DNS tracker and the sibling linked issue.
 # No-ops when the linked issue is not a synced copy or the values already match.
 set -euo pipefail
@@ -7,6 +7,8 @@ set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=parse-synced-from.sh
 . "${ROOT}/.github/scripts/parse-synced-from.sh"
+# shellcheck source=sync-issue-type.sh
+. "${ROOT}/.github/scripts/sync-issue-type.sh"
 
 SOURCE_REPO="${SOURCE_REPO:-KumpeDNS/kumpedns-dns}"
 BACKEND_REPO="${BACKEND_REPO:-KumpeDNS/kumpedns-backend}"
@@ -196,17 +198,20 @@ if [ -z "${SOURCE_ISSUE_NUMBER}" ]; then
 fi
 
 SOURCE_ASSIGNEES="$(printf '%s' "${linked_json}" | jq -r '[.assignees[].login] | join(",")')"
+SOURCE_ISSUE_TYPE="$(issue_type_name_from_json "${linked_json}")"
 SOURCE_FIELDS_JSON="$(gh api "repos/${LINKED_REPO}/issues/${LINKED_ISSUE_NUMBER}/issue-field-values")"
 
-echo "Syncing assignees, Priority, Effort, and Affected Repos from ${LINKED_REPO}#${LINKED_ISSUE_NUMBER} to ${SOURCE_REPO}#${SOURCE_ISSUE_NUMBER}"
+echo "Syncing assignees, Priority, Effort, Affected Repos, and issue type from ${LINKED_REPO}#${LINKED_ISSUE_NUMBER} to ${SOURCE_REPO}#${SOURCE_ISSUE_NUMBER}"
 sync_assignees "${SOURCE_REPO}" "${SOURCE_ISSUE_NUMBER}" "${SOURCE_ASSIGNEES}"
 sync_priority_effort "${SOURCE_REPO}" "${SOURCE_ISSUE_NUMBER}" "${SOURCE_FIELDS_JSON}"
+sync_issue_type "${SOURCE_REPO}" "${SOURCE_ISSUE_NUMBER}" "${SOURCE_ISSUE_TYPE}"
 
 for sibling in "${BACKEND_REPO}" "${FRONTEND_REPO}"; do
   [ "${sibling}" = "${LINKED_REPO}" ] && continue
   sibling_number="$(find_sibling_issue "${sibling}" "${SOURCE_ISSUE_NUMBER}" || true)"
   [ -n "${sibling_number}" ] || continue
-  echo "Syncing assignees, Priority, Effort, and Affected Repos to ${sibling}#${sibling_number}"
+  echo "Syncing assignees, Priority, Effort, Affected Repos, and issue type to ${sibling}#${sibling_number}"
   sync_assignees "${sibling}" "${sibling_number}" "${SOURCE_ASSIGNEES}"
   sync_priority_effort "${sibling}" "${sibling_number}" "${SOURCE_FIELDS_JSON}"
+  sync_issue_type "${sibling}" "${sibling_number}" "${SOURCE_ISSUE_TYPE}"
 done

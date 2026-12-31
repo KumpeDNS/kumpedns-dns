@@ -1,7 +1,7 @@
 name: Sync from linked issue
 
-# When a Backend/Frontend copy changes assignees, Priority, Effort, or Affected
-# Repos, copy those values back to the DNS tracker and the sibling linked issue.
+# When a Backend/Frontend copy changes assignees, Priority, Effort, Affected
+# Repos, or issue type, copy those values back to the DNS tracker and the sibling linked issue.
 
 on:
   workflow_call:
@@ -53,7 +53,7 @@ jobs:
           repository: KumpeDNS/kumpedns-dns
           token: ${{ secrets.ISSUE_SYNC_TOKEN }}
 
-      - name: Copy assignees and fields from linked issue
+      - name: Copy assignees, fields, and issue type from linked issue
         if: steps.token.outputs.skip != '1'
         env:
           GH_TOKEN: ${{ secrets.ISSUE_SYNC_TOKEN }}

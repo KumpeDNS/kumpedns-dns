@@ -91,9 +91,44 @@ out="$(dig_query www.example.test A +norecurse +short)"
 assert_dig_contains "Authoritative A for www.example.test" "^192\\.0\\.2\\.10$" "${out}"
 
 echo ""
+echo "--- Authoritative CNAME and DNAME (RD=0) ---"
+out="$(dig_query cdn.example.test CNAME +norecurse +short)"
+assert_dig_contains "Authoritative CNAME for cdn.example.test" "^www\\.example\\.test\\.$" "${out}"
+
+out="$(dig_query alias.example.test DNAME +norecurse +short)"
+assert_dig_contains "Authoritative DNAME for alias.example.test" "^dname-target\\.example\\.test\\.$" "${out}"
+
+out="$(dig_query host.alias.example.test A +norecurse)"
+assert_dig_contains "DNAME synthesizes CNAME for host.alias.example.test" "host\\.dname-target\\.example\\.test\\." "${out}"
+
+echo ""
 echo "--- Private zone via recursor (RD=1) ---"
 out="$(dig_query app.private.test A +short)"
 assert_dig_contains "Private zone resolves via recursor forward-zones" "^172\\.16\\.16\\.10$" "${out}"
+
+echo ""
+echo "--- Recursor chases CNAME and DNAME (RD=1) ---"
+if recursor_available; then
+  # .test has no public DS, so recursor DNSSEC validation SERVFAILs unsigned CI zones
+  # unless a negative trust anchor is present. Production zones use real TLDs.
+  if docker compose ps -q pdns-recursor >/dev/null 2>&1; then
+    docker compose exec -T pdns-recursor rec_control add-nta example.test "unsigned CI zone" >/dev/null || true
+    docker compose exec -T pdns-recursor rec_control wipe-cache >/dev/null || true
+  fi
+
+  out="$(dig_query cdn.example.test A +short)"
+  assert_dig_contains "Recursor chases CNAME cdn.example.test to A" "192\\.0\\.2\\.10" "${out}"
+
+  out="$(dig_query www.dname-target.example.test A +short)"
+  assert_dig_contains "DNAME substitution target A exists" "192\\.0\\.2\\.53" "${out}"
+
+  # alias DNAME dname-target rewrites www.alias → www.dname-target (synthesized CNAME).
+  out="$(dig_query www.alias.example.test A +short)"
+  assert_dig_contains "Recursor chases DNAME-synthesized CNAME to A" "192\\.0\\.2\\.53" "${out}"
+else
+  echo "SKIP: recursor unavailable (amd64-only image; expected on arm64 dev hosts)"
+  pass=$((pass + 1))
+fi
 
 echo ""
 echo "--- Recursive fallback (RD=1) ---"

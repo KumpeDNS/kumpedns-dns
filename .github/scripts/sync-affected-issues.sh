@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Copy a KumpeDNS/kumpedns-dns issue into Backend/Frontend when listed under Affected Repos.
-# Also keeps assignees, Priority, Effort, and Affected Repos in sync on the linked issues.
+# Also keeps assignees, Priority, Effort, Affected Repos, and issue type in sync on the linked issues.
 # Requires: gh CLI authenticated with a token that can create issues in target repos.
 set -euo pipefail
 
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=parse-affected-repos.sh
 . "${ROOT}/.github/scripts/parse-affected-repos.sh"
+# shellcheck source=sync-issue-type.sh
+. "${ROOT}/.github/scripts/sync-issue-type.sh"
 
 SOURCE_REPO="${SOURCE_REPO:-KumpeDNS/kumpedns-dns}"
 ISSUE_NUMBER="${ISSUE_NUMBER:?ISSUE_NUMBER is required}"
@@ -38,12 +40,14 @@ created_links=()
 already=()
 
 SOURCE_ASSIGNEES=""
+SOURCE_ISSUE_TYPE=""
 SOURCE_FIELDS_JSON="[]"
 
 load_source_metadata() {
-  SOURCE_ASSIGNEES="$(
-    gh api "repos/${SOURCE_REPO}/issues/${ISSUE_NUMBER}" --jq '[.assignees[].login] | join(",")'
-  )"
+  local source_json
+  source_json="$(gh api "repos/${SOURCE_REPO}/issues/${ISSUE_NUMBER}")"
+  SOURCE_ASSIGNEES="$(printf '%s' "${source_json}" | jq -r '[.assignees[].login] | join(",")')"
+  SOURCE_ISSUE_TYPE="$(issue_type_name_from_json "${source_json}")"
   SOURCE_FIELDS_JSON="$(gh api "repos/${SOURCE_REPO}/issues/${ISSUE_NUMBER}/issue-field-values")"
 }
 
@@ -174,13 +178,14 @@ sync_linked_issue_metadata() {
   local url="$3"
 
   if [ "${DRY_RUN}" = "1" ]; then
-    echo "DRY_RUN: would sync assignees and fields to ${slug}#${number:-dry-run}"
+    echo "DRY_RUN: would sync assignees, fields, and issue type to ${slug}#${number:-dry-run}"
     return 0
   fi
 
   sync_assignees "${slug}" "${number}"
   sync_issue_fields "${slug}" "${number}"
-  echo "Synced assignees, Priority, Effort, and Affected Repos to ${url}"
+  sync_issue_type "${slug}" "${number}" "${SOURCE_ISSUE_TYPE}"
+  echo "Synced assignees, Priority, Effort, Affected Repos, and issue type to ${url}"
 }
 
 create_synced_issue() {
